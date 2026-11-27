@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 default-run = "cpit"
 
+[lib]
+name = "claude_cockpit"
+path = "src/lib.rs"
+
 [[bin]]
 name = "cpit"
 path = "src/main.rs"

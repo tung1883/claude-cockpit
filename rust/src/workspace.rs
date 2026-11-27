@@ -294,6 +294,9 @@ impl Facts for Disk {
     fn transcript(&self, profile: &str, id: &str) -> Transcript {
         use std::io::{BufRead, BufReader};
         let Some(file) = crate::session::session_file_path(profile, id) else { return Transcript::Missing };
+        if let Some(h) = crate::agent_data::header(&file) {
+            return Transcript::Found((!h.cwd.is_empty()).then(|| PathBuf::from(h.cwd)));
+        }
         let said = File::open(&file).is_ok_and(|f| {
             BufReader::new(f).lines().map_while(Result::ok).any(|l| l.contains("\"type\":\"assistant\""))
         });

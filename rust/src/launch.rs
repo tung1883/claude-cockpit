@@ -1,3 +1,4 @@
+use crate::agent::{self, Agent};
 use crate::workspace::{self, Start};
 use crate::{notes, paths, plugin, session, ui};
 use anyhow::Result;
@@ -19,20 +20,8 @@ struct Target {
 /// `launch()` does (the per-session one only when resuming); returns the temp
 /// file's path alongside so the caller can delete it when the pane closes.
 /// `track` is where the session reports its id (see `workspace.rs`).
-pub(crate) fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path) -> (portable_pty::CommandBuilder, Option<PathBuf>) {
-    let target = claude_target();
-    let mut cmd = if target.shell {
-        let mut c = portable_pty::CommandBuilder::new("cmd");
-        c.arg("/C");
-        c.arg(&target.command);
-        c
-    } else {
-        let mut c = portable_pty::CommandBuilder::new(&target.command);
-        for p in &target.prefix {
-            c.arg(p);
-        }
-        c
-    };
+pub fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path) -> (portable_pty::CommandBuilder, Option<PathBuf>) {
+    let mut cmd = pty_builder(claude_target());
     let resumed = match start {
         Start::Resume(id) => {
             cmd.arg("--resume");
@@ -70,6 +59,42 @@ pub(crate) fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track
     (cmd, sysprompt)
 }
 
+fn pty_builder(target: &Target) -> portable_pty::CommandBuilder {
+    if target.shell {
+        let mut c = portable_pty::CommandBuilder::new("cmd");
+        c.arg("/C");
+        c.arg(&target.command);
+        c
+    } else {
+        let mut c = portable_pty::CommandBuilder::new(&target.command);
+        for p in &target.prefix {
+            c.arg(p);
+        }
+        c
+    }
+}
+
+/// The command for a pane of `account`, whatever its agent, plus the temp
+/// system-prompt file to delete when the pane closes (Claude only).
+pub fn agent_pty_command(account: &str, cwd: &Path, start: &Start, track: &Path) -> Result<(portable_pty::CommandBuilder, Option<PathBuf>)> {
+    let kind = agent::of(account);
+    if kind == Agent::Claude {
+        return Ok(claude_pty_command(account, cwd, start, track));
+    }
+    let mut cmd = pty_builder(&other_target(kind)?);
+    if let Start::Resume(id) = start {
+        for arg in agent::resume_args(account, id) {
+            cmd.arg(arg);
+        }
+    }
+    cmd.cwd(cwd);
+    cmd.env(kind.home_env(), agent::home(account));
+    cmd.env("CPIT_PANES", "1");
+    cmd.env_remove(workspace::TRACK_ENV);
+    cmd.env_remove(crate::open::HOME_PANE_ENV);
+    Ok((cmd, None))
+}
+
 /// Whether a pane should force Claude's fullscreen renderer: unless the
 /// profile's settings ask for the classic one. Left to itself, Claude turns
 /// fullscreen off for good after two launches are killed while starting (as
@@ -80,9 +105,60 @@ fn wants_fullscreen(settings: Option<&str>) -> bool {
     tui.as_deref() != Some("default")
 }
 
+/// Whether the agent's program can be found.
+pub fn installed(kind: Agent) -> bool {
+    match kind {
+        Agent::Claude => std::env::var_os("CLAUDE_BIN").is_some() || which::which("claude").is_ok(),
+        other => other_target(other).is_ok(),
+    }
+}
+
+/// How to start Codex or Pi; an error saying so when it is not installed.
+/// `CODEX_BIN` / `PI_BIN` name the program when it is somewhere unusual.
+fn other_target(kind: Agent) -> Result<Target> {
+    let env = format!("{}_BIN", kind.id().to_uppercase());
+    if let Ok(bin) = std::env::var(&env) {
+        let lower = bin.to_lowercase();
+        return Ok(Target { command: PathBuf::from(&bin), prefix: vec![], shell: lower.ends_with(".cmd") || lower.ends_with(".bat") });
+    }
+    resolve_shim(kind.id()).ok_or_else(|| anyhow::anyhow!("{} is not installed (no `{}` on PATH). Install it, or set {env}.", kind.title(), kind.id()))
+}
+
+/// The program behind `name` on PATH. On Windows an npm `.cmd` shim is looked
+/// through to the `.exe` or script it runs, so Ctrl+C does not end up at
+/// cmd.exe's "Terminate batch job (Y/N)?".
+fn resolve_shim(name: &str) -> Option<Target> {
+    if !cfg!(windows) {
+        return which::which(name).ok().map(|command| Target { command, prefix: vec![], shell: false });
+    }
+    let marker_re = Regex::new(r#"(?i)%[~a-z0-9]*dp0%[\\/]?([^"'\s]+?\.(?:exe|js))"#).unwrap();
+    for found in which::which_all(name).into_iter().flatten() {
+        let ext = found.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        if ext == "exe" {
+            return Some(Target { command: found, prefix: vec![], shell: false });
+        }
+        if !matches!(ext.as_str(), "cmd" | "bat" | "ps1") {
+            continue;
+        }
+        let dir = found.parent().unwrap_or(Path::new("."));
+        let text = std::fs::read_to_string(&found).unwrap_or_default();
+        // The script it runs is the last thing the shim names.
+        let script = marker_re.captures_iter(&text).map(|c| dir.join(&c[1])).filter(|p| p.exists() && !p.ends_with("node.exe")).last();
+        if let Some(hit) = script {
+            if hit.extension().is_some_and(|e| e.eq_ignore_ascii_case("js")) {
+                let node = which::which("node").unwrap_or_else(|_| PathBuf::from("node"));
+                return Some(Target { command: node, prefix: vec![hit], shell: false });
+            }
+            return Some(Target { command: hit, prefix: vec![], shell: false });
+        }
+        return Some(Target { command: found, prefix: vec![], shell: true });
+    }
+    None
+}
+
 /// PTY command for a plain interactive shell in `cwd` (same shell choice as
 /// `open_shell`), for hosting in a split pane.
-pub(crate) fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
+pub fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
     let program = if cfg!(windows) {
         if which::which("pwsh").is_ok() {
             "pwsh".to_string()
@@ -213,6 +289,24 @@ pub fn launch(profile: &str, args: &[String]) -> Result<i32> {
 /// Like `launch`, but runs Claude with `cwd` as its working directory (the
 /// cockpit's own folder when `None`).
 pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i32> {
+    let kind = agent::of(profile);
+    if kind != Agent::Claude {
+        let target = other_target(kind)?;
+        let mut cmd = if target.shell {
+            let mut c = Command::new("cmd");
+            c.arg("/C").arg(&target.command);
+            c
+        } else {
+            let mut c = Command::new(&target.command);
+            c.args(&target.prefix);
+            c
+        };
+        cmd.args(args).env(kind.home_env(), agent::home(profile)).env_remove(workspace::TRACK_ENV).env_remove(crate::open::HOME_PANE_ENV);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
+        return Ok(cmd.status().map(|s| s.code().unwrap_or(0))?);
+    }
     let target = claude_target();
     let mut full_args = args.to_vec();
     // Cockpit-managed, persisted system-prompt levels (see the Memory action

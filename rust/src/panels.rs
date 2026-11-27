@@ -13,6 +13,8 @@
 // arrives. See PLAN.md for the full history of chasing this.
 use crate::clipboard;
 use crate::conpty;
+use crate::agent::{self, Agent};
+use crate::agent_data;
 use crate::dirpick;
 use crate::open::{self, OpenRequest};
 use crate::pane_picker::{self, Choice, Column, Cursor, FolderRow};
@@ -51,8 +53,12 @@ struct Pane {
     /// Temp file holding this pane's composed system prompt (if any); removed
     /// when the pane is dropped. Killing the child stays explicit elsewhere.
     sysprompt_tmp: Option<std::path::PathBuf>,
-    /// Whether this pane runs Claude (vs. a plain shell).
+    /// Whether this pane runs a coding agent (vs. a plain shell).
     claude: bool,
+    /// Which agent, when it runs one.
+    agent: Agent,
+    /// When the pane started: how a Codex or Pi session it creates is found.
+    started: std::time::SystemTime,
     /// The Claude session the pane was started with, and the file where the
     /// session reports its id when `/clear` or `/resume` changes it.
     session_id: Option<String>,
@@ -77,7 +83,7 @@ struct Pane {
 /// stray character then survives backspacing. Reproduced with a headless
 /// probe (examples/probe.rs) at several widths; a Ctrl+L once the resize has
 /// settled makes Claude redraw cleanly and the glitch does not occur.
-const RESIZE_NUDGE: Duration = Duration::from_millis(800);
+pub const RESIZE_NUDGE: Duration = Duration::from_millis(800);
 
 /// A Claude pane that has had no input for this long gets a Ctrl+L written in
 /// front of the next keystroke. Left idle for several seconds, the inner
@@ -86,7 +92,7 @@ const RESIZE_NUDGE: Duration = Duration::from_millis(800);
 /// surviving backspace). Reproduced with bare `claude.exe` in a ConPTY and no
 /// cpit involved: fine after a 4 s wait, broken after 9 s and 20 s; a Ctrl+L
 /// immediately before the first key avoids it every time.
-const IDLE_NUDGE: Duration = Duration::from_secs(3);
+pub const IDLE_NUDGE: Duration = Duration::from_secs(3);
 
 /// Writes `bytes` to the pane's PTY as one write, preceded by a Ctrl+L when
 /// it is a Claude pane that has been idle past `IDLE_NUDGE` (see above).
@@ -109,7 +115,7 @@ fn send_to_pane(pane: &Pane, bytes: &[u8]) {
         Err(_) => false,
     };
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len() + 1);
-    if pane.claude && idle && bytes != [0x0c] {
+    if pane.claude_quirks() && idle && bytes != [0x0c] {
         out.push(0x0c);
     }
     out.extend_from_slice(bytes);
@@ -120,6 +126,12 @@ fn send_to_pane(pane: &Pane, bytes: &[u8]) {
 }
 
 impl Pane {
+    /// The workarounds for Claude Code's redraw glitches (see `IDLE_NUDGE`
+    /// and `RESIZE_NUDGE`) are not applied to other programs.
+    fn claude_quirks(&self) -> bool {
+        self.claude && self.agent == Agent::Claude
+    }
+
     /// What the saved layout keeps of this pane.
     fn saved(&self) -> SavedPane {
         SavedPane {
@@ -159,7 +171,7 @@ const ATTRIBUTES_QUERIES: [&[u8]; 2] = [b"\x1b[c", b"\x1b[0c"];
 const ATTRIBUTES_REPLY: &[u8] = b"\x1b[?62;22c";
 /// Output kept from one read to the next, to see a query split between them:
 /// all but the last byte of the longest.
-const CARRY: usize = 3;
+pub const CARRY: usize = 3;
 
 /// Feeds one chunk of PTY output to the pane's screen and answers every
 /// Cursor Position Report request ("\x1b[6n") in it with the cursor
@@ -180,7 +192,7 @@ const CARRY: usize = 3;
 /// Shares the one PTY writer with keystroke forwarding (portable_pty's
 /// `take_writer` can only be called once per master), hence the mutex.
 /// The parser lock is never held while writing to the PTY.
-fn process_output(
+pub fn process_output(
     carry: &mut Vec<u8>,
     osc: &mut osc7501::Scanner,
     chunk: &[u8],
@@ -341,10 +353,14 @@ fn spawn_pane(profile: &str, project: &std::path::Path, cols: u16, rows: u16) ->
 /// A Claude pane that starts or resumes the session `start` names.
 fn spawn_claude_pane(profile: &str, dir: &std::path::Path, start: &Start, cols: u16, rows: u16) -> Result<Pane> {
     let track = workspace::new_track_path();
-    let (cmd, sysprompt_tmp) = launch::claude_pty_command(profile, dir, start, &track);
+    let kind = agent::of(profile);
+    let (cmd, sysprompt_tmp) = launch::agent_pty_command(profile, dir, start, &track)?;
     let mut pane = spawn_pane_cmd(cmd, sysprompt_tmp, true, profile, dir, cols, rows)?;
+    pane.agent = kind;
     pane.session_id = match start {
-        Start::Fresh(id) | Start::Resume(id) => Some(id.clone()),
+        Start::Resume(id) => Some(id.clone()),
+        // Only Claude takes the id it is given for a new session.
+        Start::Fresh(id) => (kind == Agent::Claude).then(|| id.clone()),
         Start::Shell => None,
     };
     pane.track = Some(track);
@@ -441,7 +457,7 @@ fn spawn_pane_cmd(
         worktree: None,
         limited: false,
     };
-    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None })
+    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, agent: Agent::Claude, started: std::time::SystemTime::now(), track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None })
 }
 
 /// Appends `;<sgr color params>` for one colour to an SGR sequence being built.
@@ -1484,7 +1500,7 @@ fn resume_with(mut session: Session, profiles: &[Profile], toast: Option<String>
 /// apart.
 fn resize_pane(pane: &Pane, rows: u16, cols: u16) {
     let changed = pane.parser.lock().map(|p| p.screen().size() != (rows, cols)).unwrap_or(false);
-    if changed && pane.claude {
+    if changed && pane.claude_quirks() {
         if let Ok(mut t) = pane.nudge_at.lock() {
             *t = Some(std::time::Instant::now() + RESIZE_NUDGE);
         }
@@ -1549,7 +1565,7 @@ fn name_pane(panes: &[Pane], pane: &mut Pane) {
     } else if pane.meta.shell {
         "shell"
     } else {
-        "claude"
+        pane.agent.id()
     };
     let mut n = 1;
     loop {
@@ -1569,6 +1585,7 @@ const QUOTA_EVERY: Duration = Duration::from_secs(5);
 /// Marks the panes whose account is at its limit and returns the accounts that
 /// newly reached it, and whether any mark changed.
 fn check_limits(panes: &mut [Pane], told: &mut std::collections::HashMap<String, u64>) -> (Vec<String>, bool) {
+    find_new_sessions(panes);
     let mut limits: std::collections::BTreeMap<String, Option<u64>> = Default::default();
     let (mut news, mut changed) = (Vec::new(), false);
     for pane in panes.iter_mut().filter(|p| p.claude) {
@@ -1586,6 +1603,20 @@ fn check_limits(panes: &mut [Pane], told: &mut std::collections::HashMap<String,
     (news, changed)
 }
 
+/// Codex and Pi choose their own session ids: learn them once the files exist,
+/// so the panes can be restored and are not opened twice.
+fn find_new_sessions(panes: &mut [Pane]) {
+    for i in 0..panes.len() {
+        let pane = &panes[i];
+        if !pane.claude || pane.agent == Agent::Claude || pane.session_id.is_some() {
+            continue;
+        }
+        let taken: Vec<String> = panes.iter().filter_map(|p| p.session_id.clone()).collect();
+        let found = agent_data::started_since(&agent::home(&pane.meta.profile), &pane.meta.project, pane.started, &taken);
+        panes[i].session_id = found;
+    }
+}
+
 /// Moves the focused pane's session to another account: copies it, starts it
 /// there in the same place, and only then closes the old pane. Returns a
 /// message worth showing.
@@ -1595,6 +1626,9 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
         return Ok(Some("only a Claude pane can be handed off".to_string()));
     }
     let from = old.meta.profile.clone();
+    if !old.agent.can_hand_off() {
+        return Ok(Some(format!("handing off is only available for Claude Code, not {}", old.agent.title())));
+    }
     let Some(id) = old.saved().session_id else { return Ok(Some("this pane has not reported its session".to_string())) };
     let mark = profiles.iter().position(|p| p.name == from).map_or(-1, |i| i as i64);
     if old.meta.status == Status::Working {
@@ -1605,8 +1639,8 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
             return Ok(None);
         }
     }
-    if !profiles.iter().any(|p| p.name != from) {
-        return Ok(Some("need a second account to hand off into".to_string()));
+    if !profiles.iter().any(|p| p.name != from && p.agent.can_hand_off()) {
+        return Ok(Some("need a second Claude account to hand off into".to_string()));
     }
     let Some(to) = crate::pick_handoff_target(profiles, mark, &from)? else { return Ok(None) };
     let (copy, stripped) = match handoff::copy_session(&from, &to, &id) {
@@ -2494,7 +2528,9 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
     limited.sort_unstable();
     limited.dedup();
     if !limited.is_empty() {
-        head.push_str(&format!("   {}", ui::color::red(&format!("● {} at limit: Ctrl+\\ o", limited.join(", ")))));
+        // The key is offered only where handing off works.
+        let way = if panes.iter().any(|p| p.meta.limited && p.agent.can_hand_off()) { ": Ctrl+\\ o" } else { "" };
+        head.push_str(&format!("   {}", ui::color::red(&format!("● {} at limit{way}", limited.join(", ")))));
     }
     if blocked > 0 {
         head.push_str(&format!("   {}", ui::color::red(&format!("● {blocked} blocked"))));
@@ -3114,7 +3150,8 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
             let (reached, changed) = check_limits(panes, &mut keeper.told);
             ctl.force |= changed;
             for account in reached {
-                let message = format!("{account} hit its limit: Ctrl+\\ o to hand off");
+                let way = if agent::of(&account).can_hand_off() { ": Ctrl+\\ o to hand off" } else { "" };
+                let message = format!("{account} hit its limit{way}");
                 notify::send(settings::notify_mode(), notify::Kind::NeedsInput, &message);
                 ctl.say(message);
                 ctl.force = true;

@@ -2,7 +2,11 @@ use std::path::PathBuf;
 
 /// `~/.claude-cockpit`, or the pre-rename `~/.claude-multi-cockpit` while that
 /// is the only one on disk (see `scripts/migrate-data-dir.ps1`).
+/// `CPIT_DATA_DIR` points cpit somewhere else, such as a throwaway folder.
 pub fn root() -> PathBuf {
+    if let Some(dir) = std::env::var_os("CPIT_DATA_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
     let home = dirs::home_dir().expect("home directory not found");
     let new = home.join(".claude-cockpit");
     let old = home.join(".claude-multi-cockpit");

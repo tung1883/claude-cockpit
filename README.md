@@ -188,6 +188,13 @@ edited-file counts, and a preview of the selected one.
 - It needs a Claude Code version with plugin hooks modules. Set
   `CPIT_NO_PLUGIN=1` to start without it.
 
+## Agents and the desktop app
+
+An account is for Claude Code, Codex or Pi:
+`cpit add <name> --agent codex [--home <existing folder>]`. Handoff and
+transcript editing are Claude Code only. The desktop app, and what each agent
+supports, are described in [gui/README.md](gui/README.md).
+
 ## Panes: opening (cpit)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.
