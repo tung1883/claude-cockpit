@@ -1081,22 +1081,11 @@ impl State {
         truncate_doc(&mut doc, &self.rows, keep_turn);
         let new_id = uuid::Uuid::new_v4().to_string();
         let dest = self.file.with_file_name(format!("{new_id}.jsonl"));
-        crate::session::copy_file_history(&self.file, &dest)?;
-        write_doc(&doc, &dest)?;
+        let kept: String = doc.iter().map(|l| l.out() + "\n").collect();
+        let kept = crate::sessiondata::bring_along(&self.file, &dest, kept, crate::sessiondata::Part::Cut, |t| t)?;
+        // Last, so a fork that is there is a whole one.
+        std::fs::write(&dest, kept)?;
         layout::invalidate_stats();
-        let kept: Vec<&String> = self.rows.iter().filter(|r| r.turn <= keep_turn).filter_map(|r| r.agent_id.as_ref()).collect();
-        if !kept.is_empty() {
-            let dir = dest.with_extension("").join("subagents");
-            let _ = std::fs::create_dir_all(&dir);
-            for aid in kept {
-                for ext in ["jsonl", "meta.json"] {
-                    let p = self.agent_dir.join(format!("agent-{aid}.{ext}"));
-                    if p.exists() {
-                        let _ = std::fs::copy(&p, dir.join(format!("agent-{aid}.{ext}")));
-                    }
-                }
-            }
-        }
         Ok(new_id)
     }
 }

@@ -251,24 +251,6 @@ fn branch_file(agent: Agent, file: &Path, old: &str, new: &str) -> PathBuf {
     file.with_file_name(renamed)
 }
 
-/// The sub-agent transcripts the kept tool calls point to.
-fn copy_subagents(file: &Path, dest: &Path, lines: &[String]) {
-    let from = file.with_extension("").join("subagents");
-    let to = dest.with_extension("").join("subagents");
-    let agents = lines.iter().filter(|l| l.contains("\"agentId\"")).filter_map(|l| {
-        let v: Value = serde_json::from_str(l).ok()?;
-        str_of(v.get("toolUseResult")?, "agentId").map(str::to_string)
-    });
-    for id in agents.filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
-        for ext in ["jsonl", "meta.json"] {
-            let name = format!("agent-{id}.{ext}");
-            if from.join(&name).is_file() && std::fs::create_dir_all(&to).is_ok() {
-                let _ = std::fs::copy(from.join(&name), to.join(&name));
-            }
-        }
-    }
-}
-
 /// Makes the branch of the session in `file` at the prompt `node`.
 pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut) -> Result<(String, PathBuf)> {
     let new = uuid::Uuid::new_v4().to_string();
@@ -281,20 +263,18 @@ pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut
     if dest.exists() {
         bail!("{} already exists", dest.display());
     }
+    let mut text = lines.join("\n") + "\n";
     if agent == Agent::Claude {
-        crate::session::copy_file_history(file, &dest)?;
+        text = crate::sessiondata::bring_along(file, &dest, text, crate::sessiondata::Part::Cut, |t| t)?;
     }
     // The session appears whole or not at all.
     let partial = dest.with_extension("jsonl.partial");
-    let written = std::fs::write(&partial, lines.join("\n") + "\n").and_then(|()| std::fs::rename(&partial, &dest));
+    let written = std::fs::write(&partial, text).and_then(|()| std::fs::rename(&partial, &dest));
     if let Err(e) = written {
         let _ = std::fs::remove_file(&partial);
         return Err(e.into());
     }
     link(&dest, file)?;
-    if agent == Agent::Claude {
-        copy_subagents(file, &dest, &lines);
-    }
     crate::layout::invalidate_stats();
     Ok((new, dest))
 }

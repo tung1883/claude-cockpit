@@ -1,12 +1,10 @@
 //! Copying a Claude Code session to another account.
 //!
-//! A session is more than its transcript. Beside it Claude keeps sub-agent
-//! conversations and long tool outputs (`projects/<project>/<id>/`), and under
-//! `file-history/<id>/` the copies its code rewind restores from; cpit may keep
-//! a system prompt for the session. All of it goes along. The transcript names
-//! saved outputs by their full path, so those paths are changed to the copies.
+//! A session is more than its transcript; all of it goes along (see
+//! `sessiondata`).
 
 use crate::paths;
+use crate::sessiondata::{self, Part};
 use anyhow::{anyhow, bail, Result};
 use std::path::{Path, PathBuf};
 
@@ -23,87 +21,24 @@ pub fn copy_session(from: &str, to: &str, session_id: &str) -> Result<(PathBuf, 
 }
 
 fn copy_between(from: &Path, to: &Path, source: &Path, id: &str) -> Result<(PathBuf, usize)> {
+    debug_assert!(source.file_stem().is_some_and(|stem| stem == id));
     let target = to.join(source.strip_prefix(from)?);
     if target.exists() {
         bail!("Target session already exists: {}", target.display());
     }
-    let (beside, new_beside) = (source.with_extension(""), target.with_extension(""));
-    let moved = Moved::new(&beside, &new_beside);
-    if let Some(dir) = target.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-
-    // Everything else first: the transcript is what makes the copy exist, so
-    // one that failed part way can be tried again.
+    // Sub-agent transcripts hold thinking too.
     let mut stripped = 0;
-    if beside.is_dir() {
-        stripped += copy_beside(&beside, &new_beside, &moved)?;
-    }
-    let history = from.join("file-history").join(id);
-    if history.is_dir() {
-        // Copies of the person's files: byte for byte.
-        crate::sync::copy_dir_recursive(&history, &to.join("file-history").join(id))?;
-    }
-    let prompt = crate::session::system_prompt_sidecar(source);
-    if prompt.is_file() {
-        std::fs::copy(&prompt, crate::session::system_prompt_sidecar(&target))?;
-    }
-    stripped += copy_transcript(source, &target, &moved)?;
-    Ok((target, stripped))
-}
-
-/// The session's folder beside the transcript: sub-agent transcripts get the
-/// same treatment as the main one, and everything else (what tools printed,
-/// what describes a sub-agent) is copied as it is.
-fn copy_beside(from: &Path, to: &Path, moved: &Moved) -> Result<usize> {
-    std::fs::create_dir_all(to)?;
-    let mut stripped = 0;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let (old, new) = (entry.path(), to.join(entry.file_name()));
-        let kind = entry.file_type()?;
-        if kind.is_dir() {
-            stripped += copy_beside(&old, &new, moved)?;
-        } else if old.extension().is_some_and(|e| e == "jsonl") {
-            stripped += copy_transcript(&old, &new, moved)?;
-        } else {
-            std::fs::copy(&old, &new)?;
-        }
-    }
-    Ok(stripped)
-}
-
-fn copy_transcript(from: &Path, to: &Path, moved: &Moved) -> Result<usize> {
-    let text = std::fs::read_to_string(from)?;
-    let (text, stripped) = crate::transcript::strip_thinking(&text);
-    std::fs::write(to, moved.apply(text))?;
-    Ok(stripped)
-}
-
-/// The ways a transcript can write the session's old folder, each with the same
-/// way of writing the new one.
-struct Moved(Vec<(String, String)>);
-
-impl Moved {
-    fn new(old: &Path, new: &Path) -> Moved {
-        let (old, new) = (old.to_string_lossy().into_owned(), new.to_string_lossy().into_owned());
-        // As text inside JSON, once and twice over (JSON held in a string), and
-        // with forward slashes. The longest first, as one can contain another.
-        let escaped = |s: &str| serde_json::to_string(s).map_or_else(|_| s.to_string(), |q| q[1..q.len() - 1].to_string());
-        let slashes = |s: &str| s.replace('\\', "/");
-        let mut pairs = vec![(escaped(&escaped(&old)), escaped(&escaped(&new))), (escaped(&old), escaped(&new)), (slashes(&old), slashes(&new))];
-        pairs.dedup();
-        Moved(pairs)
-    }
-
-    fn apply(&self, mut text: String) -> String {
-        for (old, new) in &self.0 {
-            if text.contains(old.as_str()) {
-                text = text.replace(old.as_str(), new);
-            }
-        }
+    let mut strip = |text: String| {
+        let (text, count) = crate::transcript::strip_thinking(&text);
+        stripped += count;
         text
-    }
+    };
+    let text = strip(std::fs::read_to_string(source)?);
+    let text = sessiondata::bring_along(source, &target, text, Part::Whole, &mut strip)?;
+    // Last, as it is what makes the copy exist: one that failed part way can be
+    // tried again.
+    std::fs::write(&target, text)?;
+    Ok((target, stripped))
 }
 
 #[cfg(test)]

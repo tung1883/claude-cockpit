@@ -25,6 +25,7 @@ pub mod picker;
 pub mod profiles;
 pub mod quota;
 pub mod session;
+pub mod sessiondata;
 pub mod sidebar;
 pub mod settings;
 pub mod settings_docs;
