@@ -149,7 +149,10 @@ fn claude_lines(file: &Path, node: &str, cut: Cut, old: &str, new: &str) -> Resu
         .filter(|(at, (_, v))| {
             kept(v)
                 || (*at < last && str_of(v, "uuid").is_none() && str_of(v, "type").is_some_and(|t| CLAUDE_SETTINGS.contains(&t)))
+                // What code rewind restores from: a snapshot for each prompt,
+                // then a record for each file changed after it.
                 || (str_of(v, "type") == Some("file-history-snapshot") && str_of(v, "messageId").is_some_and(|id| keep.contains(id)))
+                || (str_of(v, "type") == Some("file-history-delta") && ["messageId", "snapshotMessageId"].iter().all(|key| str_of(v, key).is_some_and(|id| keep.contains(id))))
         })
         .map(|(_, (line, _))| renamed(line))
         .collect();
@@ -277,6 +280,9 @@ pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut
     let dest = branch_file(agent, file, old, &new);
     if dest.exists() {
         bail!("{} already exists", dest.display());
+    }
+    if agent == Agent::Claude {
+        crate::session::copy_file_history(file, &dest)?;
     }
     // The session appears whole or not at all.
     let partial = dest.with_extension("jsonl.partial");
@@ -415,6 +421,41 @@ mod tests {
         assert!(branch_file_at(Agent::Claude, &file, "old", "gone", Cut::After).is_err());
         assert_eq!(std::fs::read(&file).unwrap(), original, "the original is only read");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn copies_of_a_session_can_still_rewind_code() {
+        let account = temp("rewind");
+        let dir = account.join("projects").join("p");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("old.jsonl");
+        let snapshot = |prompt: &str| json!({"type":"file-history-snapshot","messageId":prompt,"snapshot":{"messageId":prompt,"trackedFileBackups":{}}});
+        let delta = |by: &str, prompt: &str| json!({"type":"file-history-delta","messageId":by,"snapshotMessageId":prompt,"trackingPath":"a.rs","backup":{"backupFileName":"f@v1"}});
+        write(&file, &[
+            user("1", None, json!("first")),
+            snapshot("1"),
+            assistant("2", "1", call("a")),
+            delta("2", "1"),
+            user("3", Some("2"), json!("second")),
+            snapshot("3"),
+            assistant("4", "3", call("b")),
+            delta("4", "3"),
+        ]);
+        let backup = account.join("file-history").join("old").join("f@v1");
+        std::fs::create_dir_all(backup.parent().unwrap()).unwrap();
+        std::fs::write(&backup, "before").unwrap();
+        let has_backup = |id: &str| std::fs::read_to_string(account.join("file-history").join(id).join("f@v1")).is_ok_and(|text| text == "before");
+        let history = |id: &str| raw_lines(&dir.join(format!("{id}.jsonl"))).unwrap().iter().filter(|(_, v)| str_of(v, "type").is_some_and(|t| t.starts_with("file-history"))).count();
+        // A branch keeps the records of the prompts it keeps, and only those.
+        let (branched, _) = branch_file_at(Agent::Claude, &file, "old", "1", Cut::After).unwrap();
+        assert_eq!((history(&branched), has_backup(&branched)), (2, true));
+        let (retry, _) = branch_file_at(Agent::Claude, &file, "old", "3", Cut::Before).unwrap();
+        assert_eq!((history(&retry), has_backup(&retry)), (2, true));
+        let cloned = crate::session::clone_file(&file).unwrap();
+        assert_eq!((history(&cloned), has_backup(&cloned)), (4, true));
+        let forked = crate::transcript::Editor::open(&file, "old").unwrap().fork(99).unwrap();
+        assert!(has_backup(&forked));
+        let _ = std::fs::remove_dir_all(&account);
     }
 
     #[test]

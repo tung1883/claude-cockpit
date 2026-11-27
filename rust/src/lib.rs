@@ -376,11 +376,8 @@ pub(crate) fn open_folder_sessions(profiles: &[profiles::Profile], mark: i64, fr
             }
             "clone" => {
                 if let Some(file) = group.sessions.iter().find(|s| s.id == id) {
-                    let new_id = uuid::Uuid::new_v4().to_string();
-                    let dest = file.file.with_file_name(format!("{new_id}.jsonl"));
-                    match std::fs::copy(&file.file, &dest) {
-                        Ok(_) => {
-                            layout::invalidate_stats();
+                    match session::clone_file(&file.file) {
+                        Ok(new_id) => {
                             println!("{}", ui::color::green(&format!("Cloned to new session {}", &new_id[..8])));
                             let _ = std::io::stdin().read_line(&mut String::new());
                         }

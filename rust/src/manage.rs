@@ -39,11 +39,7 @@ pub fn rename_session(account: &str, id: &str, title: &str) -> Result<()> {
 
 /// A copy of a session under a new id.
 pub fn clone_session(account: &str, id: &str) -> Result<String> {
-    let file = claude_session(account, id)?;
-    let new = uuid::Uuid::new_v4().to_string();
-    std::fs::copy(&file, file.with_file_name(format!("{new}.jsonl")))?;
-    crate::layout::invalidate_stats();
-    Ok(new)
+    Ok(session::clone_file(&claude_session(account, id)?)?)
 }
 
 /// Deletes a session and what belongs to it. There is no undo.

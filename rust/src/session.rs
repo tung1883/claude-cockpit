@@ -45,6 +45,33 @@ pub fn system_prompt_sidecar(session_path: &std::path::Path) -> PathBuf {
     session_path.with_extension("system-prompt.md")
 }
 
+/// Gives the session at `to`, a copy of the one at `from` in the same account,
+/// its own copies of the files Claude's code rewind restores from. Claude looks
+/// for them under the session's id (`file-history/<id>/`). Left to itself it
+/// fetches them from the original when a copy is first opened, if it can tell
+/// where from and the original is still there.
+pub fn copy_file_history(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    // `<account>/projects/<project>/<id>.jsonl`
+    let projects = from.parent().and_then(std::path::Path::parent).filter(|d| d.file_name().is_some_and(|n| n == "projects"));
+    let (Some(account), Some(old), Some(new)) = (projects.and_then(std::path::Path::parent), from.file_stem(), to.file_stem()) else { return Ok(()) };
+    let history = account.join("file-history");
+    if history.join(old).is_dir() {
+        crate::sync::copy_dir_recursive(&history.join(old), &history.join(new))?;
+    }
+    Ok(())
+}
+
+/// A copy of the session in `file` under a new id, which is returned.
+pub fn clone_file(file: &std::path::Path) -> std::io::Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let copy = file.with_file_name(format!("{id}.jsonl"));
+    // First, so a clone that is there is a whole one.
+    copy_file_history(file, &copy)?;
+    std::fs::copy(file, &copy)?;
+    crate::layout::invalidate_stats();
+    Ok(id)
+}
+
 /// Deletes a session and all its associated data under the profile directory:
 /// the .jsonl transcript, .system-prompt.md sidecar, file-history/<id>/,
 /// session-env/<id>/, and tasks/<id>/.

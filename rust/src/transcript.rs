@@ -1081,6 +1081,7 @@ impl State {
         truncate_doc(&mut doc, &self.rows, keep_turn);
         let new_id = uuid::Uuid::new_v4().to_string();
         let dest = self.file.with_file_name(format!("{new_id}.jsonl"));
+        crate::session::copy_file_history(&self.file, &dest)?;
         write_doc(&doc, &dest)?;
         layout::invalidate_stats();
         let kept: Vec<&String> = self.rows.iter().filter(|r| r.turn <= keep_turn).filter_map(|r| r.agent_id.as_ref()).collect();

@@ -83,6 +83,8 @@ chosen prompt. **Ask it again** keeps only what came before it and copies the
 prompt, to paste and change. The session branched from is only read.
 
 - Only the conversation goes back. Files on disk stay as they are.
+- A Claude Code branch, fork or clone gets its own copy of the file history, so
+  Claude's code rewind works in it for the prompts it holds.
 - A small `*.cpit-branch.json` beside the new session records where it came
   from, which is how both appear in one graph. Branches made by the agent itself
   (`--fork-session`, `codex fork`) are not linked.
