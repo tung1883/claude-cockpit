@@ -58,6 +58,19 @@ impl Agent {
     }
 
     /// The arguments that continue session `id`, whose transcript is `file`.
+    /// Arguments needed whatever is being started, given the account's folder.
+    /// Codex puts its background server's socket in that folder and fails to
+    /// start when the socket's path does not fit in the 108 bytes a socket
+    /// address has, so it then has to run without that server.
+    pub fn start_args(self, home: &std::path::Path) -> &'static [&'static str] {
+        const SOCKET: &str = "/app-server-control/app-server-control.sock";
+        if self == Agent::Codex && home.as_os_str().len() + SOCKET.len() >= 108 {
+            &["--no-daemon"]
+        } else {
+            &[]
+        }
+    }
+
     pub fn resume_args(self, id: &str, file: Option<&std::path::Path>) -> Vec<String> {
         match self {
             Agent::Claude => vec!["--resume".into(), id.into()],
@@ -93,6 +106,14 @@ pub fn resume_args(account: &str, id: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codex_skips_its_background_server_only_when_the_path_is_too_long() {
+        let home = |len: usize| std::path::PathBuf::from("h".repeat(len));
+        assert!(Agent::Codex.start_args(&home(64)).is_empty());
+        assert_eq!(Agent::Codex.start_args(&home(65)), ["--no-daemon"]);
+        assert!(Agent::Claude.start_args(&home(200)).is_empty() && Agent::Pi.start_args(&home(200)).is_empty());
+    }
 
     #[test]
     fn each_agent_resumes_its_own_way() {

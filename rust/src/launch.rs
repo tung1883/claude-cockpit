@@ -13,6 +13,40 @@ struct Target {
     shell: bool,
 }
 
+/// What a running Claude Code session puts in the environment of the programs
+/// it starts, to tell them whose they are. cpit may have been started by one
+/// (from its shell); what cpit then starts is not part of that session, and
+/// must not get its id or the token for messaging it. Settings a person might
+/// set themselves, such as `CLAUDE_CODE_NO_FLICKER` or `NO_COLOR`, are left.
+const SESSION_MARKERS: [&str; 12] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+    "AI_AGENT",
+];
+
+fn drop_markers(cmd: &mut portable_pty::CommandBuilder) {
+    for name in SESSION_MARKERS {
+        cmd.env_remove(name);
+    }
+}
+
+/// `drop_markers` for a program that takes over the terminal.
+fn without_markers(cmd: &mut Command) -> &mut Command {
+    for name in SESSION_MARKERS {
+        cmd.env_remove(name);
+    }
+    cmd
+}
+
 /// Same resolved Claude binary as `launch()`, but as a `portable_pty`
 /// CommandBuilder instead of a `std::process::Command` — for panels.rs,
 /// which needs a PTY-attached child rather than one that simply inherits
@@ -60,6 +94,12 @@ pub fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path
 }
 
 fn pty_builder(target: &Target) -> portable_pty::CommandBuilder {
+    let mut cmd = bare_pty_builder(target);
+    drop_markers(&mut cmd);
+    cmd
+}
+
+fn bare_pty_builder(target: &Target) -> portable_pty::CommandBuilder {
     if target.shell {
         let mut c = portable_pty::CommandBuilder::new("cmd");
         c.arg("/C");
@@ -82,6 +122,9 @@ pub fn agent_pty_command(account: &str, cwd: &Path, start: &Start, track: &Path)
         return Ok(claude_pty_command(account, cwd, start, track));
     }
     let mut cmd = pty_builder(&other_target(kind)?);
+    for arg in kind.start_args(&agent::home(account)) {
+        cmd.arg(arg);
+    }
     if let Start::Resume(id) = start {
         for arg in agent::resume_args(account, id) {
             cmd.arg(arg);
@@ -171,6 +214,7 @@ pub fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
         std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into())
     };
     let mut cmd = portable_pty::CommandBuilder::new(program);
+    drop_markers(&mut cmd);
     cmd.cwd(cwd);
     // Inherited when cpit itself runs inside a pane; not this pane's.
     cmd.env_remove(workspace::TRACK_ENV);
@@ -182,6 +226,7 @@ pub fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
 /// writing to `requests` (see `open.rs`).
 pub(crate) fn home_pty_command(cwd: &Path, requests: &Path) -> Result<portable_pty::CommandBuilder> {
     let mut cmd = portable_pty::CommandBuilder::new(std::env::current_exe()?);
+    drop_markers(&mut cmd);
     cmd.cwd(cwd);
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env(crate::open::HOME_PANE_ENV, requests);
@@ -301,7 +346,7 @@ pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i
             c.args(&target.prefix);
             c
         };
-        cmd.args(args).env(kind.home_env(), agent::home(profile)).env_remove(workspace::TRACK_ENV).env_remove(crate::open::HOME_PANE_ENV);
+        without_markers(&mut cmd).args(kind.start_args(&agent::home(profile))).args(args).env(kind.home_env(), agent::home(profile)).env_remove(workspace::TRACK_ENV).env_remove(crate::open::HOME_PANE_ENV);
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
@@ -340,7 +385,7 @@ pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i
         c.args(&target.prefix).args(&full_args);
         c
     };
-    cmd.env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
+    without_markers(&mut cmd).env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
     // Not a pane: it must not report into one cpit may be running inside.
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
@@ -406,7 +451,7 @@ pub fn open_shell(cwd: &Path) -> Result<()> {
     } else {
         Command::new(std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()))
     };
-    cmd.current_dir(cwd);
+    without_markers(&mut cmd).current_dir(cwd);
     match cmd.status() {
         Ok(_) => Ok(()),
         Err(error) => {
@@ -443,6 +488,24 @@ mod tests {
         std::fs::write(root.join(".cockpit-system-prompt.md"), "theirs").unwrap();
         assert_eq!(project_prompt(&deeper).as_deref(), Some("theirs"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn panes_do_not_belong_to_the_session_that_started_cpit() {
+        for name in SESSION_MARKERS {
+            std::env::set_var(name, "theirs");
+        }
+        std::env::set_var("NO_COLOR", "1");
+        let target = Target { command: PathBuf::from("x"), prefix: vec![], shell: false };
+        let panes = [pty_builder(&target), shell_pty_command(Path::new(".")), home_pty_command(Path::new("."), Path::new("r")).unwrap()];
+        for cmd in panes {
+            assert!(SESSION_MARKERS.iter().all(|name| cmd.get_env(name).is_none()));
+            assert!(cmd.get_env("NO_COLOR").is_some(), "a person's own setting stays");
+        }
+        for name in SESSION_MARKERS {
+            std::env::remove_var(name);
+        }
+        std::env::remove_var("NO_COLOR");
     }
 
     #[test]
