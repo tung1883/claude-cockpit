@@ -328,7 +328,7 @@ async function copyBetweenAccounts(from) {
   const yes = await new Promise((resolve) => openLayer(h('section', { class: 'navy', role: 'dialog', 'aria-label': 'Copy to another account' },
     h('div', { class: 'sh' }, h('h3', {}, `Copy from ${from}`)),
     h('div', { class: 'form picks' }, h('label', {}, 'Into'), target, ...groups,
-      h('p', {}, 'Files and settings with the same name in the other account are replaced. Ticking any plugin copies the whole plugins folder, including its list of installed plugins. MCP settings can hold keys, which are copied too.')),
+      h('p', {}, 'Skills and MCP servers with the same name in the other account are replaced. Plugins are added to the ones it has. MCP settings can hold keys, which are copied too.')),
     h('div', { class: 'sf' }, h('span', { class: 'note' }), h('button', { class: 'ghost', onclick: () => closeLayer(false) }, 'Cancel'), go)), (v) => resolve(v === true)));
   if (!yes) return;
   const to = target.value;

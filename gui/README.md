@@ -72,7 +72,7 @@ and Pi accounts turn into Claude accounts.
 | Prompt tree | A graph of a session's prompts and the branches made from them, with the files edited and commands run for each. Updates while the agent works. **Branch from here** continues from an older prompt | See below |
 | Memory & notes | Edit `CLAUDE.md` or `AGENTS.md`, cpit's system prompts and Claude's memory files (`Ctrl+S` saves) | Refuses to save over a file that changed since it was opened |
 | Transcript editor (from Sessions) | Claude Code only: search, edit a block's text or JSON, delete blocks with their tool results, end a session after a turn (here or as a fork), undo | Nothing is written until **Save**, which keeps a backup. Saving is refused if the file changed since it was opened or the session is open in a pane of this app; close it everywhere else yourself |
-| Settings | Desktop notifications, the dock and wallpaper, removing accounts | Removing asks for the account's name, and keeps a folder cpit did not make. **Copy to…** copies plugins, skills and MCP servers to another Claude Code account: same names are replaced, any plugin brings the whole plugins folder, and an account with open panes is refused |
+| Settings | Desktop notifications, the dock and wallpaper, removing accounts | Removing asks for the account's name, and keeps a folder cpit did not make. **Copy to…** copies plugins, skills and MCP servers to another Claude Code account: skills and MCP servers with the same name are replaced, chosen plugins are added to the ones it has (refused if a marketplace name stands for two different places), and an account with open panes is refused |
 
 Not in the app: the terminal editor's pins. Use `cpit` for those.
 
