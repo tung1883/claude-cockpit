@@ -1801,39 +1801,36 @@ fn edit_block(st: &mut State, ri: usize, whole: bool, profiles: &[Profile], mark
     if edited_cmp == original.trim_end_matches(['\n', '\r']) {
         return Ok(());
     }
-    let kind = r.kind;
-    let r_line = r.line;
-    let r_blk = r.blk;
-    let probe = Row::probe(r_line, r_blk, kind);
+    let (kind, line, blk) = (r.kind, r.line, r.blk);
     let text = edited_cmp.to_string();
+    st.flash = match apply_edit(st, line, blk, kind, whole, block, text) {
+        Ok(()) => "edited · press w to save".into(),
+        Err(why) => why,
+    };
+    Ok(())
+}
+
+/// Whether a block of this kind is edited as the JSON of a tool's input.
+fn edits_as_json(kind: Kind, whole: bool) -> bool {
+    whole || matches!(kind, Kind::Tool | Kind::Mcp | Kind::Agent)
+}
+
+/// Puts `text` in place of one block: its text, its tool input, or with
+/// `whole` the block's own JSON. `block` is the block as it was.
+fn apply_edit(st: &mut State, line: usize, blk: usize, kind: Kind, whole: bool, block: &Value, text: String) -> Result<(), String> {
+    let probe = Row::probe(line, blk, kind);
+    let parsed = |text: &str| serde_json::from_str::<Value>(text).map_err(|e| format!("invalid JSON ({e}) — edit discarded"));
     let applied = if whole {
-        match serde_json::from_str::<Value>(&text) {
-            Ok(nb) => {
-                let same = |v: &Value, k: &str| v.get(k).cloned();
-                let id_ok = same(&nb, "id") == same(block, "id") && same(&nb, "tool_use_id") == same(block, "tool_use_id") && same(&nb, "type") == same(block, "type");
-                if !id_ok {
-                    st.flash = "type/id are locked — edit discarded".into();
-                    return Ok(());
-                }
-                st.snapshot();
-                set_block(&mut st.doc, &probe, |b| *b = nb)
-            }
-            Err(e) => {
-                st.flash = format!("invalid JSON ({e}) — edit discarded");
-                return Ok(());
-            }
+        let new = parsed(&text)?;
+        if ["id", "tool_use_id", "type"].iter().any(|k| new.get(*k) != block.get(*k)) {
+            return Err("type/id are locked — edit discarded".into());
         }
-    } else if json_mode {
-        match serde_json::from_str::<Value>(&text) {
-            Ok(input) => {
-                st.snapshot();
-                set_block(&mut st.doc, &probe, |b| b["input"] = input)
-            }
-            Err(e) => {
-                st.flash = format!("invalid JSON ({e}) — edit discarded");
-                return Ok(());
-            }
-        }
+        st.snapshot();
+        set_block(&mut st.doc, &probe, |b| *b = new)
+    } else if edits_as_json(kind, whole) {
+        let input = parsed(&text)?;
+        st.snapshot();
+        set_block(&mut st.doc, &probe, |b| b["input"] = input)
     } else {
         st.snapshot();
         match kind {
@@ -1849,14 +1846,12 @@ fn edit_block(st: &mut State, ri: usize, whole: bool, profiles: &[Profile], mark
             _ => false,
         }
     };
-    if applied {
-        st.dirty = true;
-        st.rebuild();
-        st.flash = "edited · press w to save".into();
-    } else {
+    if !applied {
         st.hist.pop();
-        st.flash = "could not apply the edit".into();
+        return Err("could not apply the edit".into());
     }
+    st.dirty = true;
+    st.rebuild();
     Ok(())
 }
 
@@ -1889,6 +1884,215 @@ fn read_full(st: &State, ri: usize, header: &[String]) -> std::io::Result<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ other front ends
+
+/// The size and time of a file, to tell whether it changed.
+fn file_stamp(file: &Path) -> std::io::Result<(u64, std::time::SystemTime)> {
+    let meta = std::fs::metadata(file)?;
+    Ok((meta.len(), meta.modified()?))
+}
+
+#[derive(serde::Serialize, Debug)]
+pub struct ViewRow {
+    /// Names the block: the line it is on and its place in that line. Good
+    /// until the next change.
+    pub key: (usize, usize),
+    pub turn: usize,
+    pub label: String,
+    pub who: &'static str,
+    pub kind: &'static str,
+    pub name: String,
+    pub preview: String,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub rows: Vec<ViewRow>,
+    pub dirty: bool,
+    pub can_undo: bool,
+    /// Counts when the session was opened, to show what a save would change.
+    pub turns_before: usize,
+    pub blocks_before: usize,
+    pub turns: usize,
+}
+
+#[derive(serde::Serialize, Debug)]
+pub struct Block {
+    /// What an edit replaces.
+    pub text: String,
+    pub json: bool,
+    pub editable: bool,
+}
+
+#[derive(serde::Serialize, Debug)]
+pub struct DeleteInfo {
+    pub selected: usize,
+    /// Tool calls and results that go along, so neither is left alone.
+    pub paired: usize,
+    pub subagents: usize,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CutInfo {
+    /// The last turn kept: later than asked if a tool's result comes later.
+    pub keep: usize,
+    pub dropped_turns: usize,
+    pub dropped_calls: usize,
+}
+
+/// A Claude Code session open for editing. Changes stay in memory until
+/// `save`, which keeps a backup of the file.
+pub struct Editor {
+    state: State,
+    stamp: (u64, std::time::SystemTime),
+}
+
+impl Editor {
+    pub fn open(file: &Path, id: &str) -> std::io::Result<Editor> {
+        let stamp = file_stamp(file)?;
+        Ok(Editor { state: State::load(file, id, id, "")?, stamp })
+    }
+
+    pub fn view(&self) -> View {
+        let st = &self.state;
+        let rows = st
+            .rows
+            .iter()
+            .map(|r| ViewRow {
+                key: r.key(),
+                turn: r.turn,
+                label: r.label(),
+                who: r.who,
+                kind: r.kind.filter_name(),
+                name: r.name.clone(),
+                preview: r.info(&st.doc).preview.clone(),
+            })
+            .collect();
+        View {
+            rows,
+            dirty: st.dirty,
+            can_undo: !st.hist.is_empty(),
+            turns_before: st.turns0,
+            blocks_before: st.blocks0,
+            turns: st.rows.iter().map(|r| r.turn).max().unwrap_or(0),
+        }
+    }
+
+    /// The places in the view of the blocks matching a filter, written as in
+    /// the terminal editor (`kind:tool_use name:Bash some text`).
+    pub fn matching(&mut self, filter: &str) -> Vec<usize> {
+        self.state.filter = filter.to_string();
+        self.state.visible()
+    }
+
+    fn row(&self, key: (usize, usize)) -> Result<&Row, String> {
+        self.state.rows.iter().find(|r| r.key() == key).ok_or_else(|| "that block is gone".to_string())
+    }
+
+    pub fn block(&self, key: (usize, usize), whole: bool) -> Result<Block, String> {
+        let r = self.row(key)?;
+        let block = block_at(&self.state.doc[r.line], r.blk).ok_or("that block is gone")?;
+        let text = if whole { serde_json::to_string_pretty(&block).unwrap_or_default() } else { block_body(&block) };
+        let image = block.get("type").and_then(Value::as_str) == Some("image");
+        Ok(Block { text, json: edits_as_json(r.kind, whole), editable: r.kind != Kind::Notice && (whole || !image) })
+    }
+
+    pub fn edit(&mut self, key: (usize, usize), text: &str, whole: bool) -> Result<(), String> {
+        let r = self.row(key)?;
+        if r.kind == Kind::Notice {
+            return Err("notices are read-only".into());
+        }
+        let (line, blk, kind) = (r.line, r.blk, r.kind);
+        let block = block_at(&self.state.doc[line], blk).ok_or("that block is gone")?;
+        // Text boxes give plain line ends; a result keeps what it had.
+        apply_edit(&mut self.state, line, blk, kind, whole, &block, text.replace("\r\n", "\n"))
+    }
+
+    fn plan(&self, keys: &[(usize, usize)]) -> Result<DeletePlan, String> {
+        let picked: HashSet<(usize, usize)> = keys.iter().copied().collect();
+        if picked.is_empty() || !picked.iter().all(|k| self.row(*k).is_ok()) {
+            return Err("choose blocks that are in the session".into());
+        }
+        Ok(plan_delete(&self.state.rows, &picked))
+    }
+
+    pub fn delete_info(&self, keys: &[(usize, usize)]) -> Result<DeleteInfo, String> {
+        let plan = self.plan(keys)?;
+        Ok(DeleteInfo { selected: plan.selected, paired: plan.paired, subagents: plan.agents.len() })
+    }
+
+    pub fn delete(&mut self, keys: &[(usize, usize)]) -> Result<(), String> {
+        let plan = self.plan(keys)?;
+        let st = &mut self.state;
+        st.snapshot();
+        delete_blocks(&mut st.doc, &st.rows, &plan.set);
+        st.drop_agents.extend(plan.agents);
+        st.dirty = true;
+        st.rebuild();
+        Ok(())
+    }
+
+    pub fn cut_info(&self, turn: usize) -> CutInfo {
+        let rows = &self.state.rows;
+        let keep = snap_turn(rows, turn);
+        let later = || rows.iter().filter(move |r| r.turn > keep);
+        CutInfo {
+            keep,
+            dropped_turns: later().map(|r| r.turn).collect::<HashSet<_>>().len(),
+            dropped_calls: later().filter(|r| matches!(r.kind, Kind::Tool | Kind::Mcp | Kind::Agent)).count(),
+        }
+    }
+
+    /// Cuts off everything after `turn` in this session.
+    pub fn cut(&mut self, turn: usize) -> Result<(), String> {
+        let info = self.cut_info(turn);
+        if info.dropped_turns == 0 {
+            return Err("nothing comes after that turn".into());
+        }
+        let st = &mut self.state;
+        st.snapshot();
+        let agents = truncate_doc(&mut st.doc, &st.rows, info.keep);
+        st.drop_agents.extend(agents);
+        st.dirty = true;
+        st.rebuild();
+        Ok(())
+    }
+
+    /// A new session ending after `turn`, with the changes made so far.
+    /// Returns its id. This session's file is not touched.
+    pub fn fork(&self, turn: usize) -> std::io::Result<String> {
+        let id = self.state.fork(self.cut_info(turn).keep)?;
+        crate::branch::link(&self.state.file.with_file_name(format!("{id}.jsonl")), &self.state.file)?;
+        Ok(id)
+    }
+
+    pub fn undo(&mut self) -> Result<(), String> {
+        if self.state.hist.is_empty() {
+            return Err("nothing to undo".into());
+        }
+        self.state.undo();
+        Ok(())
+    }
+
+    /// Writes the changes over the session, keeping a copy of it as it was.
+    /// Refused if the file changed since it was opened: an agent writing it
+    /// would lose what it added. Returns the backup's file name.
+    pub fn save(&mut self) -> Result<String, String> {
+        if !self.state.dirty {
+            return Err("there are no changes to save".into());
+        }
+        let failed = |e: std::io::Error| format!("save failed: {e}");
+        if file_stamp(&self.state.file).map_err(failed)? != self.stamp {
+            return Err("the session changed on disk since it was opened, so it was not overwritten. Reopen it and make the changes again.".into());
+        }
+        self.state.save().map_err(failed)?;
+        self.stamp = file_stamp(&self.state.file).map_err(failed)?;
+        Ok(self.state.flash.trim_start_matches("saved · backup ").to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1904,6 +2108,56 @@ mod tests {
             r#"{"type":"attachment","uuid":"u5","parentUuid":"u4"}"#,
         ];
         lines.iter().map(|s| Arc::new(L::parse(s))).collect()
+    }
+
+    #[test]
+    fn another_front_end_edits_through_the_same_rules() {
+        let dir = std::env::temp_dir().join(format!("cockpit-editor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("old.jsonl");
+        let text: String = doc().iter().map(|l| l.out() + "\n").collect();
+        std::fs::write(&file, &text).unwrap();
+        let mut ed = Editor::open(&file, "old").unwrap();
+        let keys: Vec<(usize, usize)> = ed.view().rows.iter().map(|r| r.key).collect();
+        assert_eq!(keys.len(), 4);
+        assert_eq!(ed.matching("kind:tool_use"), [1]);
+        // a call takes its result with it, and undo brings both back
+        let info = ed.delete_info(&keys[1..2]).unwrap();
+        assert_eq!((info.selected, info.paired), (1, 1));
+        ed.delete(&keys[1..2]).unwrap();
+        assert_eq!(ed.view().rows.len(), 2);
+        ed.undo().unwrap();
+        assert!(ed.delete(&[(99, 0)]).is_err() && ed.delete(&[]).is_err());
+        // bad JSON changes nothing
+        let call = ed.view().rows[1].key;
+        assert!(ed.block(call, false).unwrap().json);
+        assert!(ed.edit(call, "{not json", false).is_err());
+        assert!(!ed.view().can_undo);
+        assert!(ed.edit(call, r#"{"type":"tool_use","id":"other"}"#, true).is_err());
+        // cutting after the call keeps its result
+        assert_eq!((ed.cut_info(2).keep, ed.cut_info(2).dropped_turns), (3, 1));
+        let first = ed.view().rows[0].key;
+        ed.edit(first, "changed\r\ntext", false).unwrap();
+        assert_eq!(ed.block(first, false).unwrap().text, "changed\ntext");
+        // a fork has the change and leaves the file alone
+        let forked = ed.fork(3).unwrap();
+        assert!(std::fs::read_to_string(dir.join(format!("{forked}.jsonl"))).unwrap().contains("changed"));
+        assert!(dir.join(format!("{forked}.cpit-branch.json")).is_file());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        // someone else writes the session: saving is refused
+        std::fs::write(&file, format!("{text}{{\"type\":\"mode\"}}\n")).unwrap();
+        assert!(ed.save().unwrap_err().contains("changed on disk"));
+        std::fs::write(&file, &text).unwrap();
+        let mut ed = Editor::open(&file, "old").unwrap();
+        assert!(ed.save().is_err(), "nothing to save");
+        let first = ed.view().rows[0].key;
+        ed.edit(first, "saved text", false).unwrap();
+        let backup = ed.save().unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join(backup)).unwrap(), text);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("saved text"));
+        assert!(!ed.view().dirty);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

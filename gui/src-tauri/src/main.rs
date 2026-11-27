@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod data;
+mod editing;
 mod host;
 
 use claude_cockpit::manage;
@@ -290,9 +291,13 @@ fn main() {
     let on_exit = shared.clone();
     tauri::Builder::default()
         .manage(shared)
+        .manage(editing::Editing::default())
         .invoke_handler(tauri::generate_handler![
             about, accounts, agents, add_account, copy_session, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
-            saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down
+            saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down,
+            editing::editor_open, editing::editor_close, editing::editor_match, editing::editor_block, editing::editor_edit, editing::editor_delete_info,
+            editing::editor_delete, editing::editor_cut_info, editing::editor_cut, editing::editor_fork, editing::editor_undo, editing::editor_save,
+            editing::sync_items, editing::sync_accounts
         ])
         .build(tauri::generate_context!())
         .expect("could not start the window")

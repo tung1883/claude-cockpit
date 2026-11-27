@@ -44,6 +44,12 @@ fn name_of(file: &Path) -> String {
     file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
 }
 
+/// Records that the session in `new` was branched from the one in `from`.
+pub(crate) fn link(new: &Path, from: &Path) -> std::io::Result<()> {
+    let note = Note { file: name_of(new), from: name_of(from) };
+    std::fs::write(new.with_extension("cpit-branch.json"), serde_json::to_vec(&note)?)
+}
+
 fn id_of(agent: Agent, file: &Path) -> String {
     match agent {
         Agent::Claude => file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
@@ -272,7 +278,6 @@ pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut
     if dest.exists() {
         bail!("{} already exists", dest.display());
     }
-    let note = Note { file: name_of(&dest), from: name_of(file) };
     // The session appears whole or not at all.
     let partial = dest.with_extension("jsonl.partial");
     let written = std::fs::write(&partial, lines.join("\n") + "\n").and_then(|()| std::fs::rename(&partial, &dest));
@@ -280,7 +285,7 @@ pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut
         let _ = std::fs::remove_file(&partial);
         return Err(e.into());
     }
-    std::fs::write(dest.with_extension("cpit-branch.json"), serde_json::to_vec(&note)?)?;
+    link(&dest, file)?;
     if agent == Agent::Claude {
         copy_subagents(file, &dest, &lines);
     }

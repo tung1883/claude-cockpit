@@ -55,7 +55,7 @@ function sessionActions(s) {
     toast('Session deleted');
     reloadSessions();
   };
-  return [h('button', { class: 'ghost', onclick: rename }, 'Rename'), h('button', { class: 'ghost', onclick: clone }, 'Clone'), h('button', { class: 'ghost', onclick: remove }, 'Delete')];
+  return [h('button', { class: 'ghost', onclick: () => showEditor(s) }, 'Edit transcript'), h('button', { class: 'ghost', onclick: rename }, 'Rename'), h('button', { class: 'ghost', onclick: clone }, 'Clone'), h('button', { class: 'ghost', onclick: remove }, 'Delete')];
 }
 
 // ------------------------------------------------------------------- memory
@@ -254,5 +254,6 @@ async function showSettings() {
     h('article', { class: 'w light' }, h('div', { class: 'wt' }, icon('i-user'), h('b', {}, 'Accounts'), h('span', { style: { 'margin-left': 'auto' } }), h('button', { class: 'ghost', onclick: addAccount }, 'Add account')),
       h('div', { class: 'list' }, ...folders.map((entry) => h('div', { class: 'setting' }, avatar(entry.name),
         h('span', { class: 'grow' }, h('b', {}, `${entry.name} · ${entry.agent}`), h('small', { title: entry.folder }, entry.external ? `uses ${entry.folder}` : entry.folder)),
+        account(entry.name)?.agent === 'claude' ? h('button', { class: 'ghost', title: 'Copy plugins, skills and MCP servers to another account', onclick: () => copyBetweenAccounts(entry.name) }, 'Copy to…') : null,
         h('button', { class: 'ghost', onclick: () => removeAccount(entry) }, 'Remove'))))));
 }

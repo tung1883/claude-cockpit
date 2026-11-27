@@ -793,7 +793,7 @@ function drawSide() {
   side.dataset.signature = signature;
   side.replaceChildren(h('h4', {}, 'Accounts'), ...accounts, link('i-user', 'Add account', addAccount),
     ...(panes.length ? [h('h4', {}, 'Open panes'), ...panes] : []),
-    h('h4', {}, 'Library'), link('i-term', 'Workspace', () => { state.screen = 'workspace'; render(); focusTerminal(); }, state.screen === 'workspace' && !panes.length), link('i-clock', 'Sessions', showSessions, state.screen === 'sessions'),
+    h('h4', {}, 'Library'), link('i-term', 'Workspace', () => { state.screen = 'workspace'; render(); focusTerminal(); }, state.screen === 'workspace' && !panes.length), link('i-clock', 'Sessions', showSessions, state.screen === 'sessions' || state.screen === 'editor'),
     link('i-branch', 'Branches', showBranches, state.screen === 'branches'),
     link('i-tree', 'Prompt tree', () => showTree(), state.screen === 'tree'),
     link('i-book', side.dataset.dirty === 'true' ? 'Memory & notes •' : 'Memory & notes', showMemory, state.screen === 'memory'),
@@ -852,6 +852,7 @@ function render() {
   $('library').hidden = !sessions;
   $('branches').hidden = state.screen !== 'branches';
   $('tree').hidden = state.screen !== 'tree';
+  $('editor').hidden = state.screen !== 'editor';
   $('memory').hidden = state.screen !== 'memory';
   $('settings').hidden = state.screen !== 'settings';
   $('tiles').hidden = away || !tiled.length;
@@ -969,10 +970,11 @@ async function start() {
     else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); newPane(); }
     else if (e.key === 'F5' && state.screen === 'branches') { e.preventDefault(); loadBranches(true); }
     else if (e.key === 'F5' && state.screen === 'tree') { e.preventDefault(); loadTree(false); }
+    else if (e.ctrlKey && k === 's' && state.screen === 'editor' && !state.layer) { e.preventDefault(); saveTranscript(false); }
   }, true);
   await appWindow.onCloseRequested(async (event) => {
     event.preventDefault();
-    if (!(await mayLeaveText())) return;
+    if (!(await mayLeaveText()) || !(await mayLeaveEditor())) return;
     const running = [...state.panes.values()].filter((p) => !p.dead).length;
     if (running) {
       const answer = await ask('Quit Cockpit?', `${running} pane${running === 1 ? '' : 's'} will stop. The layout is saved, so you can restore ${running === 1 ? 'it' : 'them'} next time.`,
