@@ -1,6 +1,7 @@
 pub mod account_settings;
 pub mod agent;
 pub mod agent_data;
+pub mod branch;
 pub mod clipboard;
 pub mod conpty;
 pub mod detail;

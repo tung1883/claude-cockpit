@@ -30,6 +30,8 @@ such as WinLibs.
 | Usage and limit alert | yes (cpit's statusline) | yes (from its session files) | no |
 | Working / asks-you status | yes | no | no |
 | Hand off to another account | yes | no | no |
+| Prompt tree | yes | yes (older formats: prompts only) | written, not run |
+| Branch from an older prompt | yes | yes | written, not run |
 
 Each account has its own data folder, passed to the agent as
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR`. A Codex or Pi
@@ -48,6 +50,11 @@ and Pi accounts turn into Claude accounts.
 
 ## In the window
 
+- Panes do not get the variables that mark a running Claude Code session, even
+  if the app was started from one. `NO_COLOR` is passed on like any setting.
+- Codex fails to start when its account folder's path is too long for its
+  background server's socket (about 64 characters); such panes run with
+  `--no-daemon`.
 - `Ctrl+Shift+N` new pane, `Ctrl+Shift+K` search. `Ctrl+K` is left to the agent.
 - `Ctrl+C` copies when text is selected, else interrupts. `Ctrl+V` pastes.
   In an agent that uses the mouse, hold `Shift` while dragging to select.
@@ -62,11 +69,30 @@ and Pi accounts turn into Claude accounts.
 |---|---|---|
 | Sessions | Read, resume and hand off; for Claude Code also rename, clone and delete | A session open in a pane cannot be deleted |
 | Branches | Graph, diffs of commits and uncommitted work, warnings about branches that would conflict or touch the same file | Read-only. The trial merge covers committed work only. Git content filters such as git-lfs still run, as with `git status` |
-| Prompt tree | A Claude Code session's prompts and where they fork, with the files edited and commands run for each | Read-only. It cannot resume an older branch. Edits made by shell commands or sub-agents are not counted. A passing test says nothing about what the test covers |
+| Prompt tree | A graph of a session's prompts and the branches made from them, with the files edited and commands run for each. Updates while the agent works. **Branch from here** continues from an older prompt | See below |
 | Memory & notes | Edit `CLAUDE.md` or `AGENTS.md`, cpit's system prompts and Claude's memory files (`Ctrl+S` saves) | Refuses to save over a file that changed since it was opened |
 | Settings | Desktop notifications, the dock and wallpaper, removing accounts | Removing asks for the account's name, and keeps a folder cpit did not make |
 
 Not in the app yet: transcript editing and account sync. Use `cpit` for those.
+
+## Branching from an older prompt
+
+**Continue after** makes a new session holding the history up to the end of the
+chosen prompt. **Ask it again** keeps only what came before it and copies the
+prompt, to paste and change. The session branched from is only read.
+
+- Only the conversation goes back. Files on disk stay as they are.
+- A small `*.cpit-branch.json` beside the new session records where it came
+  from, which is how both appear in one graph. Branches made by the agent itself
+  (`--fork-session`, `codex fork`) are not linked.
+- In Codex, a prompt typed while it was already working shares a turn and
+  cannot be split off.
+- Checked with Claude Code 2.1.332 and Codex 0.172.0 against a stand-in model
+  server, both non-interactively and in live panes: a resumed branch sent the
+  history up to the chosen prompt and nothing after it.
+- The branch format follows what those versions write, which can change.
+- Edits made by shell commands or sub-agents are not counted. A passing test
+  says nothing about what the test covers.
 
 ## Testing without touching your accounts
 

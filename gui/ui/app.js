@@ -656,7 +656,7 @@ async function drawDetail() {
   root.replaceChildren(h('div', { class: 'wt' }, h('b', {}, 'Preview'), h('small', {}, s.title)), talk,
     h('div', { class: 'acts' }, h('button', { class: 'go', onclick: () => resumeSession(s) }, 'Resume'),
       account(s.account)?.canHandOff ? h('button', { class: 'ghost', onclick: () => handOffSession(s) }, icon('i-swap'), 'Hand off') : null,
-      s.agent === 'claude' ? h('button', { class: 'ghost', onclick: () => showTree(s) }, icon('i-tree'), 'Prompt tree') : null, ...sessionActions(s)));
+      h('button', { class: 'ghost', onclick: () => showTree(s) }, icon('i-tree'), 'Prompt tree'), ...sessionActions(s)));
   const messages = await call('transcript', { account: s.account, id: s.id });
   if (library.selected !== s || !messages) return;
   talk.replaceChildren(...(messages.length ? messages.flatMap((m) => [h('h5', { class: m.role }, m.role === 'user' ? 'You' : 'Agent'), h('p', {}, m.text)]) : [h('p', {}, 'No readable messages in this session.')]));

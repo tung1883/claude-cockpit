@@ -168,6 +168,16 @@ fn prompt_tree(account: String, id: String) -> Answer<claude_cockpit::prompttree
 }
 
 #[tauri::command(async)]
+fn tree_stamp(account: String, id: String) -> Answer<String> {
+    text(claude_cockpit::branch::stamp(&account, &id))
+}
+
+#[tauri::command(async)]
+fn branch_session(account: String, id: String, node: String, cut: claude_cockpit::branch::Cut) -> Answer<claude_cockpit::branch::Branched> {
+    text(claude_cockpit::branch::branch(&account, &id, &node, cut))
+}
+
+#[tauri::command(async)]
 fn git_overview(dir: String) -> Answer<claude_cockpit::gitview::Overview> {
     text(claude_cockpit::gitview::overview(std::path::Path::new(&dir)))
 }
@@ -282,7 +292,7 @@ fn main() {
         .manage(shared)
         .invoke_handler(tauri::generate_handler![
             about, accounts, agents, add_account, copy_session, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
-            saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down
+            saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down
         ])
         .build(tauri::generate_context!())
         .expect("could not start the window")

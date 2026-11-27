@@ -1,18 +1,21 @@
-//! A Claude Code session as a tree of prompts: what the user asked, where the
+//! A session as a tree of prompts: what the user asked, where the
 //! conversation was taken back and continued another way, and for each prompt
-//! what the transcript records was changed and run.
+//! what the transcript records was changed and run. A session and the branches
+//! cpit made from it (see `branch`) are read as one tree: they share the ids of
+//! the messages they have in common.
 //!
 //! The "receipts" are only what was recorded. Edits made by shell commands or
 //! by sub-agents are not seen, and a command that succeeded says nothing about
 //! what it covered.
 
+use crate::agent::Agent;
 use crate::toc::{self, EntryKind};
 use anyhow::{anyhow, Result};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::BufRead;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const TEXT_CAP: usize = 3000;
 const COMMAND_CAP: usize = 200;
@@ -59,6 +62,8 @@ pub struct File {
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Node {
+    /// What the transcript calls this prompt; the same in every copy of it.
+    pub id: String,
     /// Index of the prompt this one continued from; None for a start.
     pub parent: Option<usize>,
     pub kind: &'static str,
@@ -75,11 +80,25 @@ pub struct Node {
     pub current: bool,
 }
 
+/// One session file of the family the tree was read from.
+#[derive(Serialize, Debug)]
+pub struct Member {
+    pub id: String,
+    /// The prompt its newest message belongs to: resuming it continues there.
+    pub head: Option<usize>,
+    /// The session the tree was asked for.
+    pub opened: bool,
+}
+
 #[derive(Serialize, Debug)]
 pub struct Tree {
     pub nodes: Vec<Node>,
     /// Prompts continued in more than one way.
     pub forks: usize,
+    pub sessions: Vec<Member>,
+    /// False when the files are of a kind whose tool calls are not read, so
+    /// nothing can be said about edits and commands.
+    pub records: bool,
 }
 
 fn clip(text: &str, cap: usize) -> String {
@@ -116,6 +135,26 @@ struct Turn {
     commands: Vec<(String, usize, String)>,
     results: HashMap<String, bool>,
     reply: String,
+}
+
+impl Turn {
+    fn tool(&mut self) {
+        self.tools += 1;
+        self.clock += 1;
+    }
+    fn edit(&mut self, id: &str, path: String) {
+        self.tool();
+        self.edits.push((id.to_string(), self.clock, path));
+    }
+    fn run(&mut self, id: &str, command: &str) {
+        self.tool();
+        self.commands.push((id.to_string(), self.clock, command.to_string()));
+    }
+    fn say(&mut self, said: Option<&str>) {
+        if let Some(said) = said.filter(|s| !s.trim().is_empty()) {
+            self.reply = clip(said, TEXT_CAP);
+        }
+    }
 }
 
 fn prompt_text(v: &Value) -> String {
@@ -165,116 +204,347 @@ fn finish(turn: Turn) -> (usize, Vec<File>, Vec<Command>, Evidence, String) {
     (turn.tools, files, all.into_iter().skip(skip).collect(), evidence, turn.reply)
 }
 
-pub fn build(file: &Path) -> Result<Tree> {
+/// The lines of a session file as JSON; a line still being written is skipped.
+fn json_lines(file: &Path, mut each: impl FnMut(Value)) -> Result<()> {
     let reader = std::io::BufReader::with_capacity(1 << 20, std::fs::File::open(file).map_err(|e| anyhow!("cannot read the session: {e}"))?);
-    let mut nodes: Vec<Node> = Vec::new();
-    let mut turns: Vec<Turn> = Vec::new();
-    // For every message: the prompt it belongs to.
-    let mut owner: HashMap<String, Option<usize>> = HashMap::new();
-    let mut newest: Option<usize> = None;
-    for line in reader.lines() {
-        let line = line?;
-        if !line.contains("\"uuid\"") {
-            continue;
+    for line in reader.split(b'\n') {
+        if let Ok(v) = serde_json::from_slice::<Value>(&line?) {
+            each(v);
         }
-        let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
-        let text = |key: &str| v.get(key).and_then(Value::as_str);
-        let Some(uuid) = text("uuid") else { continue };
-        if v.get("isSidechain").and_then(Value::as_bool) == Some(true) || owner.contains_key(uuid) {
-            continue;
+    }
+    Ok(())
+}
+
+fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    v.get(key).and_then(Value::as_str)
+}
+
+/// Gathers prompts from one or more files. What a later file repeats from an
+/// earlier one is not counted twice.
+#[derive(Default)]
+pub(crate) struct Builder {
+    nodes: Vec<Node>,
+    turns: Vec<Turn>,
+    by_id: HashMap<String, usize>,
+    /// For every message: the prompt it belongs to.
+    pub(crate) owner: HashMap<String, Option<usize>>,
+    unread_records: bool,
+}
+
+impl Builder {
+    fn add(&mut self, id: &str, parent: Option<usize>, kind: &'static str, label: String, text: &str, time: &str) -> usize {
+        self.by_id.insert(id.to_string(), self.nodes.len());
+        self.nodes.push(Node {
+            id: id.to_string(),
+            parent,
+            kind,
+            text: clip(text, TEXT_CAP),
+            label,
+            reply: String::new(),
+            time: time.to_string(),
+            tools: 0,
+            files: Vec::new(),
+            commands: Vec::new(),
+            evidence: Evidence::NoEdits,
+            current: false,
+        });
+        self.turns.push(Turn::default());
+        self.nodes.len() - 1
+    }
+
+    pub(crate) fn node(&self, id: &str) -> Option<usize> {
+        self.by_id.get(id).copied()
+    }
+
+    /// `at` and the prompts it continued from.
+    pub(crate) fn path_to(&self, at: Option<usize>) -> Vec<usize> {
+        std::iter::successors(at, |&i| self.nodes[i].parent).collect()
+    }
+
+    pub(crate) fn parent_of(&self, node: usize) -> Option<usize> {
+        self.nodes[node].parent
+    }
+
+    pub(crate) fn label_of(&self, node: usize) -> &str {
+        &self.nodes[node].label
+    }
+
+    /// Reads one file; returns the prompt its newest message belongs to.
+    pub(crate) fn read(&mut self, agent: Agent, file: &Path) -> Result<Option<usize>> {
+        match agent {
+            Agent::Claude => self.claude(file),
+            Agent::Codex => self.codex(file),
+            Agent::Pi => self.pi(file),
         }
-        // Across a compaction the chain is carried by the logical parent.
-        let mut above = text("parentUuid").or_else(|| text("logicalParentUuid")).and_then(|p| owner.get(p).copied().flatten());
-        // Some compactions record no usable link, yet the conversation goes on.
-        if above.is_none() && text("subtype") == Some("compact_boundary") {
-            above = newest;
-        }
-        let prompt = match toc::classify(&v) {
-            Some((kind @ (EntryKind::Prompt | EntryKind::Command | EntryKind::Shell), label)) => Some((kind, label)),
-            _ => None,
-        };
-        let mine = match prompt {
-            Some((kind, label)) => {
-                nodes.push(Node {
-                    parent: above,
-                    kind: match kind {
+    }
+
+    fn claude(&mut self, file: &Path) -> Result<Option<usize>> {
+        let mut newest: Option<usize> = None;
+        json_lines(file, |v| {
+            let text = |key: &str| str_of(&v, key);
+            let Some(uuid) = text("uuid") else { return };
+            if v.get("isSidechain").and_then(Value::as_bool) == Some(true) {
+                return;
+            }
+            if let Some(&seen) = self.owner.get(uuid) {
+                newest = seen.or(newest);
+                return;
+            }
+            // Across a compaction the chain is carried by the logical parent.
+            let mut above = text("parentUuid").or_else(|| text("logicalParentUuid")).and_then(|p| self.owner.get(p).copied().flatten());
+            // Some compactions record no usable link, yet the conversation goes on.
+            if above.is_none() && text("subtype") == Some("compact_boundary") {
+                above = newest;
+            }
+            let prompt = match toc::classify(&v) {
+                Some((kind @ (EntryKind::Prompt | EntryKind::Command | EntryKind::Shell), label)) => Some((kind, label)),
+                _ => None,
+            };
+            let mine = match prompt {
+                Some((kind, label)) => {
+                    let kind = match kind {
                         EntryKind::Command => "command",
                         EntryKind::Shell => "shell",
                         _ => "prompt",
-                    },
-                    text: clip(&prompt_text(&v), TEXT_CAP),
-                    label,
-                    reply: String::new(),
-                    time: text("timestamp").unwrap_or("").to_string(),
-                    tools: 0,
-                    files: Vec::new(),
-                    commands: Vec::new(),
-                    evidence: Evidence::NoEdits,
-                    current: false,
-                });
-                turns.push(Turn::default());
-                Some(nodes.len() - 1)
-            }
-            None => above,
-        };
-        owner.insert(uuid.to_string(), mine);
-        let Some(at) = mine else { continue };
-        newest = Some(at);
-        let turn = &mut turns[at];
-        let blocks = v.get("message").and_then(|m| m.get("content")).and_then(Value::as_array);
-        for block in blocks.into_iter().flatten() {
-            turn.clock += 1;
-            match block.get("type").and_then(Value::as_str) {
-                Some("text") if text("type") == Some("assistant") => {
-                    if let Some(said) = block.get("text").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
-                        turn.reply = clip(said, TEXT_CAP);
-                    }
+                    };
+                    Some(self.add(uuid, above, kind, label, &prompt_text(&v), text("timestamp").unwrap_or("")))
                 }
-                Some("tool_use") => {
-                    turn.tools += 1;
-                    let id = block.get("id").and_then(Value::as_str).unwrap_or("").to_string();
-                    if let Some(path) = toc::edited_file(block) {
-                        turn.edits.push((id, turn.clock, path));
-                    } else if matches!(block.get("name").and_then(Value::as_str), Some("Bash" | "PowerShell")) {
-                        if let Some(command) = block.get("input").and_then(|i| i.get("command")).and_then(Value::as_str) {
-                            turn.commands.push((id, turn.clock, command.to_string()));
+                None => above,
+            };
+            self.owner.insert(uuid.to_string(), mine);
+            let Some(at) = mine else { return };
+            newest = Some(at);
+            let turn = &mut self.turns[at];
+            let blocks = v.get("message").and_then(|m| m.get("content")).and_then(Value::as_array);
+            for block in blocks.into_iter().flatten() {
+                match str_of(block, "type") {
+                    Some("text") if text("type") == Some("assistant") => turn.say(str_of(block, "text")),
+                    Some("tool_use") => {
+                        let id = str_of(block, "id").unwrap_or("");
+                        let command = block.get("input").and_then(|i| str_of(i, "command"));
+                        match (toc::edited_file(block), str_of(block, "name"), command) {
+                            (Some(path), ..) => turn.edit(id, path),
+                            (None, Some("Bash" | "PowerShell"), Some(command)) => turn.run(id, command),
+                            _ => turn.tool(),
+                        }
+                    }
+                    Some("tool_result") => {
+                        if let Some(id) = str_of(block, "tool_use_id") {
+                            turn.results.insert(id.to_string(), block.get("is_error").and_then(Value::as_bool) == Some(true));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        })?;
+        Ok(newest)
+    }
+
+    /// Pi keeps a tree itself: every entry names the one it followed.
+    fn pi(&mut self, file: &Path) -> Result<Option<usize>> {
+        let mut newest = None;
+        json_lines(file, |v| {
+            if str_of(&v, "type") == Some("session") {
+                return;
+            }
+            let Some(id) = str_of(&v, "id") else { return };
+            if let Some(&seen) = self.owner.get(id) {
+                newest = seen.or(newest);
+                return;
+            }
+            let above = str_of(&v, "parentId").and_then(|p| self.owner.get(p).copied().flatten());
+            let message = v.get("message").filter(|_| str_of(&v, "type") == Some("message"));
+            let role = message.and_then(|m| str_of(m, "role"));
+            let content = message.and_then(|m| m.get("content"));
+            let mine = match role {
+                Some("user") => {
+                    let said = content.map(text_of).unwrap_or_default();
+                    Some(self.add(id, above, "prompt", one_line(&said), &said, str_of(&v, "timestamp").unwrap_or("")))
+                }
+                _ => above,
+            };
+            self.owner.insert(id.to_string(), mine);
+            let Some(at) = mine else { return };
+            newest = Some(at);
+            let turn = &mut self.turns[at];
+            match (role, message) {
+                (Some("assistant"), _) => {
+                    for block in content.and_then(Value::as_array).into_iter().flatten() {
+                        match str_of(block, "type") {
+                            Some("text") => turn.say(str_of(block, "text")),
+                            Some("toolCall") => {
+                                let call = str_of(block, "id").unwrap_or("");
+                                let arg = |key: &str| block.get("arguments").and_then(|a| str_of(a, key));
+                                match (str_of(block, "name"), arg("path"), arg("command")) {
+                                    (Some("edit" | "write"), Some(path), _) => turn.edit(call, path.to_string()),
+                                    (Some("bash"), _, Some(command)) => turn.run(call, command),
+                                    _ => turn.tool(),
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 }
-                Some("tool_result") => {
-                    if let Some(id) = block.get("tool_use_id").and_then(Value::as_str) {
-                        turn.results.insert(id.to_string(), block.get("is_error").and_then(Value::as_bool) == Some(true));
+                (Some("toolResult"), Some(m)) => {
+                    if let Some(call) = str_of(m, "toolCallId") {
+                        turn.results.insert(call.to_string(), m.get("isError").and_then(Value::as_bool) == Some(true));
                     }
                 }
                 _ => {}
             }
+        })?;
+        Ok(newest)
+    }
+
+    /// Codex writes one line of history; it forks only where turns were rolled
+    /// back, or where a branch was made into another file.
+    fn codex(&mut self, file: &Path) -> Result<Option<usize>> {
+        let mut leaf: Option<usize> = None;
+        // True while reading a prompt an earlier file already gave.
+        let mut repeated = false;
+        let (mut items, mut old_style) = (false, Vec::new());
+        json_lines(file, |v| {
+            let Some(p) = v.get("payload").filter(|_| str_of(&v, "type") == Some("event_msg")) else { return };
+            let time = str_of(&v, "timestamp").unwrap_or("");
+            match str_of(p, "type") {
+                Some("thread_rolled_back") => {
+                    for _ in 0..p.get("num_turns").and_then(Value::as_u64).unwrap_or(0) {
+                        leaf = leaf.and_then(|i| self.nodes[i].parent);
+                    }
+                }
+                Some("user_message" | "agent_message") => old_style.push(v.clone()),
+                Some("item_completed") => {
+                    items = true;
+                    let Some(item) = p.get("item") else { return };
+                    let item_id = str_of(item, "id").unwrap_or("");
+                    let kind = str_of(item, "type");
+                    if kind == Some("UserMessage") {
+                        let id = codex_node_id(p, item);
+                        repeated = self.by_id.contains_key(&id);
+                        let said = item.get("content").map(text_of).unwrap_or_default();
+                        leaf = Some(match self.node(&id) {
+                            Some(seen) => seen,
+                            None => self.add(&id, leaf, "prompt", one_line(&said), &said, time),
+                        });
+                        return;
+                    }
+                    let Some(at) = leaf.filter(|_| !repeated) else { return };
+                    let turn = &mut self.turns[at];
+                    match kind {
+                        Some("AgentMessage") => turn.say(item.get("content").map(text_of).as_deref()),
+                        Some("CommandExecution") => {
+                            turn.run(item_id, &codex_command(item));
+                            let status = str_of(item, "status");
+                            let failed = item.get("exit_code").and_then(Value::as_i64).map(|code| code != 0).or((status == Some("failed")).then_some(true));
+                            if let Some(failed) = failed {
+                                turn.results.insert(item_id.to_string(), failed);
+                            }
+                        }
+                        Some("FileChange") if str_of(item, "status") == Some("completed") => {
+                            let paths = item.get("changes").and_then(Value::as_object);
+                            for path in paths.into_iter().flat_map(|m| m.keys()) {
+                                turn.edit(item_id, path.clone());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        })?;
+        // Earlier versions recorded what was said as events of their own.
+        if !items && !old_style.is_empty() {
+            self.unread_records = true;
+            for v in old_style {
+                let Some(p) = v.get("payload") else { continue };
+                let said = str_of(p, "message").unwrap_or("");
+                if str_of(p, "type") == Some("user_message") {
+                    let time = str_of(&v, "timestamp").unwrap_or("");
+                    let id = format!("{time}/{}", said.len());
+                    leaf = Some(match self.node(&id) {
+                        Some(seen) => seen,
+                        None => self.add(&id, leaf, "prompt", one_line(said), said, time),
+                    });
+                } else if let Some(at) = leaf {
+                    self.turns[at].say(Some(said));
+                }
+            }
         }
+        Ok(leaf)
     }
-    for (node, turn) in nodes.iter_mut().zip(turns) {
-        (node.tools, node.files, node.commands, node.evidence, node.reply) = finish(turn);
-    }
-    let mut step = newest;
-    while let Some(i) = step {
-        nodes[i].current = true;
-        step = nodes[i].parent;
-    }
-    let mut children = vec![0usize; nodes.len()];
-    for n in &nodes {
-        if let Some(p) = n.parent {
-            children[p] += 1;
+
+    fn finish(mut self, sessions: Vec<Member>) -> Tree {
+        for (node, turn) in self.nodes.iter_mut().zip(std::mem::take(&mut self.turns)) {
+            (node.tools, node.files, node.commands, node.evidence, node.reply) = finish(turn);
         }
+        for i in self.path_to(sessions.iter().find(|m| m.opened).and_then(|m| m.head)) {
+            self.nodes[i].current = true;
+        }
+        let mut children = vec![0usize; self.nodes.len()];
+        for n in &self.nodes {
+            if let Some(p) = n.parent {
+                children[p] += 1;
+            }
+        }
+        let forks = children.iter().filter(|&&c| c > 1).count();
+        Tree { nodes: self.nodes, forks, sessions, records: !self.unread_records }
     }
-    let forks = children.iter().filter(|&&c| c > 1).count();
-    Ok(Tree { nodes, forks })
 }
 
-/// The tree of `account`'s session `id`.
-pub fn of_session(account: &str, id: &str) -> Result<Tree> {
-    if crate::agent::of(account) != crate::agent::Agent::Claude {
-        return Err(anyhow!("the prompt tree reads Claude Code sessions only"));
+/// A Codex prompt's id: its turn, and the item within it.
+pub(crate) fn codex_node_id(payload: &Value, item: &Value) -> String {
+    format!("{}/{}", str_of(payload, "turn_id").unwrap_or(""), str_of(item, "id").unwrap_or(""))
+}
+
+/// The script of a Codex command, recorded as `[shell, flag, script]`.
+fn codex_command(item: &Value) -> String {
+    match item.get("command") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(parts)) => {
+            let parts: Vec<&str> = parts.iter().filter_map(Value::as_str).collect();
+            match parts.as_slice() {
+                [_, flag, script] if matches!(flag.to_lowercase().as_str(), "-command" | "-c" | "-lc" | "/c") => (*script).to_string(),
+                _ => parts.join(" "),
+            }
+        }
+        _ => String::new(),
     }
-    let file = crate::session::session_file_path(account, id).ok_or_else(|| anyhow!("that session has nothing saved yet"))?;
-    build(&file)
+}
+
+/// The text of a message's content: a string, or parts with text in them.
+fn text_of(content: &Value) -> String {
+    match content {
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts.iter().filter_map(|p| str_of(p, "text")).collect::<Vec<_>>().join("\n"),
+        _ => String::new(),
+    }
+}
+
+fn one_line(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        "[no text]".to_string()
+    } else {
+        line.chars().take(200).collect()
+    }
+}
+
+/// The tree of `files`, parents before their branches. `opened` is the one
+/// asked for.
+pub fn build_family(agent: Agent, files: &[(String, PathBuf)], opened: &str) -> Result<Tree> {
+    let mut builder = Builder::default();
+    let mut members = Vec::new();
+    for (id, file) in files {
+        let head = builder.read(agent, file)?;
+        members.push(Member { id: id.clone(), head, opened: id == opened });
+    }
+    Ok(builder.finish(members))
+}
+
+/// The tree of `account`'s session `id` and its branches.
+pub fn of_session(account: &str, id: &str) -> Result<Tree> {
+    let agent = crate::agent::of(account);
+    build_family(agent, &crate::branch::family_of(account, id)?, id)
 }
 
 #[cfg(test)]
@@ -291,12 +561,15 @@ mod tests {
     fn result(uuid: &str, parent: &str, id: &str, error: bool) -> Value {
         json!({"type":"user","uuid":uuid,"parentUuid":parent,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":id,"is_error":error,"content":"x"}]}})
     }
-    fn tree(lines: &[Value]) -> Tree {
+    fn tree_of(agent: Agent, lines: &[Value]) -> Tree {
         let file = std::env::temp_dir().join(format!("cockpit-tree-{}-{}.jsonl", std::process::id(), uuid::Uuid::new_v4().simple()));
         std::fs::write(&file, lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
-        let t = build(&file).unwrap();
+        let t = build_family(agent, &[("s".to_string(), file.clone())], "s").unwrap();
         let _ = std::fs::remove_file(file);
         t
+    }
+    fn tree(lines: &[Value]) -> Tree {
+        tree_of(Agent::Claude, lines)
     }
     /// A prompt that edits a file and then runs `command`.
     fn edit_then(command: &str, failed: bool) -> Evidence {
@@ -357,6 +630,45 @@ mod tests {
             user("3", Some("x"), "unrelated"),
         ]);
         assert_eq!(t.nodes.iter().map(|n| n.parent).collect::<Vec<_>>(), [None, Some(0), None]);
+    }
+
+    #[test]
+    fn codex_turns_commands_changes_and_rollbacks_are_read() {
+        let event = |p: Value| json!({"type":"event_msg","timestamp":"t","payload":p});
+        let item = |turn: &str, item: Value| event(json!({"type":"item_completed","turn_id":turn,"item":item}));
+        let asked = |turn: &str, text: &str| item(turn, json!({"type":"UserMessage","id":"u","content":[{"type":"text","text":text}]}));
+        let t = tree_of(Agent::Codex, &[
+            asked("1", "start"),
+            item("1", json!({"type":"FileChange","id":"f","status":"completed","changes":{"a.rs":{"type":"update"}}})),
+            item("1", json!({"type":"CommandExecution","id":"c","status":"completed","exit_code":0,"command":["pwsh.exe","-Command","cargo test"]})),
+            item("1", json!({"type":"AgentMessage","id":"m","content":[{"type":"Text","text":"ok"}]})),
+            asked("2", "wrong way"),
+            item("2", json!({"type":"FileChange","id":"f2","status":"declined","changes":{"b.rs":{}}})),
+            event(json!({"type":"thread_rolled_back","num_turns":1})),
+            asked("3", "right way"),
+            item("3", json!({"type":"FileChange","id":"f3","status":"completed","changes":{"c.rs":{}}})),
+            item("3", json!({"type":"CommandExecution","id":"c3","status":"failed","exit_code":1,"command":["bash","-lc","npm test"]})),
+        ]);
+        assert_eq!(t.nodes.iter().map(|n| n.parent).collect::<Vec<_>>(), [None, Some(0), Some(0)]);
+        assert_eq!(t.nodes.iter().map(|n| n.evidence).collect::<Vec<_>>(), [Evidence::TestPassed, Evidence::NoEdits, Evidence::TestFailed]);
+        assert_eq!((t.nodes[0].commands[0].command.as_str(), t.nodes[0].reply.as_str(), t.records), ("cargo test", "ok", true));
+        let old = tree_of(Agent::Codex, &[event(json!({"type":"user_message","message":"hi"})), event(json!({"type":"agent_message","message":"yo"}))]);
+        assert_eq!((old.nodes.len(), old.nodes[0].reply.as_str(), old.records), (1, "yo", false));
+    }
+
+    #[test]
+    fn pi_entries_form_a_tree() {
+        let message = |id: &str, parent: &str, m: Value| json!({"type":"message","id":id,"parentId":parent,"message":m});
+        let t = tree_of(Agent::Pi, &[
+            json!({"type":"session","id":"whole","cwd":"C:/p"}),
+            message("1", "", json!({"role":"user","content":"start"})),
+            message("2", "1", json!({"role":"assistant","content":[{"type":"toolCall","id":"e","name":"edit","arguments":{"path":"a.rs"}},{"type":"toolCall","id":"c","name":"bash","arguments":{"command":"pytest"}}]})),
+            message("3", "2", json!({"role":"toolResult","toolCallId":"c","isError":false})),
+            message("4", "3", json!({"role":"user","content":[{"type":"text","text":"one way"}]})),
+            message("5", "3", json!({"role":"user","content":"another"})),
+        ]);
+        assert_eq!(t.nodes.iter().map(|n| (n.parent, n.current)).collect::<Vec<_>>(), [(None, true), (Some(0), false), (Some(0), true)]);
+        assert_eq!(t.nodes[0].evidence, Evidence::TestPassed);
     }
 
     #[test]
