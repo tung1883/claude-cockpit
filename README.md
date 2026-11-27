@@ -149,7 +149,7 @@ claude-cockpit run work --resume <session-id>
 
 Or from inside the cockpit: press `h` on a profile, pick the session, then pick the target profile — it offers to launch the resumed session right there.
 
-The handoff copies the JSONL transcript locally. The next Claude turn will resend that history as context, so the copy itself costs no tokens but the resumed turn does consume context/quota.
+The handoff copies the session locally: the transcript (without thinking blocks, which only work on the account that made them), its sub-agent transcripts and saved tool outputs, the file history that code rewind uses, and any session system prompt. Paths to saved outputs are changed to the copies. The next Claude turn will resend that history as context, so the copy itself costs no tokens but the resumed turn does consume context/quota.
 
 ### Auto-handoff
 
