@@ -57,7 +57,13 @@ const stored = {
 const folderName = (path) => String(path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 const account = (name) => state.accounts.find((a) => a.name === name);
 const colour = (name) => 'c' + (Math.max(0, state.accounts.findIndex((a) => a.name === name)) % 6);
-const avatar = (name, small) => h('span', { class: `av ${colour(name)}${small ? ' s' : ''}` }, name.slice(0, 1).toUpperCase());
+/** An account's picture: its agent's logo, ringed in the account's colour so two
+ *  accounts of one agent can still be told apart. Never the name's letter. */
+const AGENT_LOGO = { claude: ['i-logo-claude', 'Claude Code'], codex: ['i-logo-openai', 'Codex'], pi: ['i-logo-pi', 'Pi'] };
+const avatar = (name, small) => {
+  const kind = AGENT_LOGO[account(name)?.agent] ? account(name).agent : 'claude';
+  return h('span', { class: `av logo ${kind} ${colour(name)}${small ? ' s' : ''}`, title: `${name} · ${AGENT_LOGO[kind][1]}` }, icon(AGENT_LOGO[kind][0], 'mark'));
+};
 const agentBadge = (kind) => (kind && kind !== 'claude' ? h('span', { class: 'badge ' + kind }, kind) : null);
 
 function toast(message, { bad = false, action, label, sticky = false } = {}) {

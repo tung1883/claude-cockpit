@@ -51,6 +51,19 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .row small{display:block;font-size:11px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .av{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none;color:#fff;background:linear-gradient(160deg,var(--a),var(--b));box-shadow:inset 0 1px 0 #fff6,0 3px 8px #0003}
 .av.s{width:18px;height:18px;border-radius:6px;font-size:10px}
+/* An agent logo on the tile its makers use; the account's colour is a dot. */
+.av.logo{position:relative;background:#F5F1E8;box-shadow:inset 0 0 0 1px #0000001a,0 2px 6px #0003}
+.av.logo .mark{width:21px;height:21px}
+.av.logo.codex{background:#0d0d0d;color:#fff;box-shadow:inset 0 0 0 1px #ffffff1f,0 2px 6px #0003}
+.av.logo.codex .mark{width:19px;height:19px}
+.av.logo.pi{background:#fff}
+.av.logo.pi .mark{width:19px;height:19px}
+.av.logo::after{content:"";position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:var(--b);box-shadow:0 0 0 2px var(--lightwin)}
+.av.logo.s::after{display:none}
+/* Small, a logo needs all the room it can get: an OpenAI mark under 16px is a smudge. */
+.av.logo.s{width:20px;height:20px;border-radius:6px}
+.av.logo.s .mark{width:17px;height:17px}
+.av.logo.s.codex .mark,.av.logo.s.pi .mark{width:16px;height:16px}
 .c0{--a:#A08BFF;--b:#6D5EF5}.c1{--a:#FF9A6B;--b:#F0523C}.c2{--a:#3FDCA0;--b:#149E6E}.c3{--a:#FFD25A;--b:#F29A0C}.c4{--a:#6AA8FF;--b:#2753D6}.c5{--a:#FF8FB8;--b:#E0447F}
 .badge{font:700 9px var(--mono);padding:1px 5px;border-radius:5px;background:rgba(127,137,170,.34);text-transform:lowercase;vertical-align:1px;margin-left:5px}
 .badge.codex{background:#10a37f;color:#fff}.badge.pi{background:#c2410c;color:#fff}
