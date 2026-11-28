@@ -711,7 +711,7 @@ async function palette() {
       ['i-plus', 'New pane', () => newPane()], ['i-clock', 'All sessions', showSessions], ['i-branch', 'Branches and diffs', showBranches], ['i-user', 'Add account', addAccount],
       ['i-map', 'Repository map', () => showMap()], ['i-doc', 'Architecture docs', showDocs], ['i-rule', 'Rules and tests', () => showRules()], ['i-flow', 'Processes: state and sequence diagrams', showFlows],
       ['i-tree', 'Prompt tree', () => showTree()], ['i-book', 'Memory and notes', showMemory], ['i-gear', 'Settings', showSettings],
-      ['i-swap', 'Hand off the current pane', () => handOffPane(focused)], ['i-moon', 'Switch wallpaper', toggleNight], ['i-dock', 'Show or hide the dock', () => setDock(!document.body.classList.contains('no-dock'))],
+      ['i-swap', 'Hand off the current pane', () => handOffPane(focused)], ['i-moon', 'Night mode: darker panels', toggleNight], ['i-moon', 'Next wallpaper', nextWallpaper], ['i-dock', 'Show or hide the dock', () => setDock(!document.body.classList.contains('no-dock'))],
     ].filter(([, title]) => match(title)).map(([name, title, action]) => ({ group: 'Actions', lead: icon(name), title, run: action }));
     items = [...panes, ...sessions, ...actions];
     at = Math.min(at, Math.max(0, items.length - 1));
@@ -831,7 +831,7 @@ function drawMenu() {
     h('div', { class: 'hostp glass', title: state.about.cwd }, h('span', { class: 'dot', style: { '--c': 'var(--live)' } }), h('span', {}, folderName(state.about.cwd)), h('em', {}, `${state.panes.size} pane${state.panes.size === 1 ? '' : 's'}`)),
     h('button', { class: 'searchp glass', onclick: palette }, icon('i-search'), h('span', {}, 'Search sessions and actions'), h('kbd', {}, 'Ctrl Shift K')),
     closed ? h('button', { class: 'mb glass' + (popped ? ' pop' : ''), title: 'Show dock', 'aria-label': 'Show dock', onclick: () => setDock(false) }, icon('i-dock')) : null,
-    h('button', { class: 'mb glass', title: 'Switch wallpaper', 'aria-label': 'Switch wallpaper', onclick: toggleNight }, icon('i-moon')),
+    h('button', { class: 'mb glass', title: 'Night mode', 'aria-label': 'Night mode', onclick: toggleNight }, icon('i-moon')),
     h('button', { class: 'newb', title: 'Ctrl+Shift+N', onclick: () => newPane() }, icon('i-plus'), 'New pane')].filter(Boolean));
 }
 
@@ -904,6 +904,19 @@ function toggleNight() {
   stored.set('night', document.body.classList.toggle('night') ? '1' : '');
 }
 
+/** Puts up wallpaper `id` and keeps the choice for next time. */
+function chooseWallpaper(id) {
+  setWallpaper(id);
+  stored.set('wallpaper', wallpaperNow);
+}
+
+function nextWallpaper() {
+  const at = WALLPAPERS.findIndex(([key]) => key === wallpaperNow);
+  const [id, name] = WALLPAPERS[(at + 1) % WALLPAPERS.length];
+  chooseWallpaper(id);
+  toast(`Wallpaper: ${name}`);
+}
+
 // ------------------------------------------------------------------- start
 
 async function refreshAccounts() {
@@ -972,6 +985,7 @@ async function offerRestore() {
 
 async function start() {
   if (stored.get('night')) document.body.classList.add('night');
+  setWallpaper(stored.get('wallpaper') || 'aurora');
   if (stored.get('dockClosed')) document.body.classList.add('no-dock');
   // xterm measures the font when it opens, so it must be there.
   await Promise.all([document.fonts.load('13px "JetBrains Mono"'), document.fonts.load('bold 13px "JetBrains Mono"')]).catch(() => {});
