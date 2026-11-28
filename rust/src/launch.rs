@@ -40,7 +40,7 @@ fn drop_markers(cmd: &mut portable_pty::CommandBuilder) {
 }
 
 /// `drop_markers` for a program that takes over the terminal.
-fn without_markers(cmd: &mut Command) -> &mut Command {
+pub(crate) fn without_markers(cmd: &mut Command) -> &mut Command {
     for name in SESSION_MARKERS {
         cmd.env_remove(name);
     }

@@ -43,7 +43,7 @@ fn run(dir: &Path, args: &[&str]) -> Result<Output> {
     git(dir).args(args).output().map_err(|e| anyhow!("could not run git: {e}"))
 }
 
-fn stdout(dir: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn stdout(dir: &Path, args: &[&str]) -> Result<String> {
     let out = run(dir, args)?;
     if !out.status.success() {
         bail!("git: {}", String::from_utf8_lossy(&out.stderr).trim());
@@ -248,6 +248,14 @@ fn changed_since(repo: &Path, base: &str, head: &str) -> BTreeSet<String> {
     stdout(repo, &["diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", &range, "--"])
         .map(|t| t.split('\0').filter(|p| !p.is_empty()).map(str::to_string).collect())
         .unwrap_or_default()
+}
+
+/// The checkouts of the repository at `repo`, and the branch their work is
+/// measured from.
+pub(crate) fn worktrees_and_base(repo: &Path) -> Result<(String, Vec<Worktree>)> {
+    let worktrees = parse_worktrees(&stdout(repo, &["worktree", "list", "--porcelain"])?);
+    let local = branches(repo)?;
+    Ok((base_branch(&local, &worktrees), worktrees))
 }
 
 pub fn overview(dir: &Path) -> Result<Overview> {

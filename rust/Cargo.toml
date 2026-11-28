@@ -34,6 +34,10 @@ wait-timeout = "0.2"
 portable-pty = "0.9"
 vt100 = "0.15"
 uuid = { version = "1", features = ["v4"] }
+# The repository map and rules read Rust with a real parser.
+syn = { version = "2", features = ["full", "visit"] }
+quote = "1"
+proc-macro2 = { version = "1", features = ["span-locations"] }
 
 # vt100 0.15's Grid::visible_rows computes `rows_len - scrollback_offset`,
 # which underflows once a pane is scrolled back further than it is tall. In

@@ -1,6 +1,7 @@
 pub mod account_settings;
 pub mod agent;
 pub mod agent_data;
+pub mod archdocs;
 pub mod branch;
 pub mod clipboard;
 pub mod conpty;
@@ -24,6 +25,8 @@ pub mod pane_picker;
 pub mod picker;
 pub mod profiles;
 pub mod quota;
+pub mod repomap;
+pub mod rules;
 pub mod session;
 pub mod sessiondata;
 pub mod sidebar;
@@ -38,6 +41,7 @@ pub mod toc;
 pub mod transcript;
 pub mod handoff;
 pub mod ui;
+pub mod visualcli;
 pub mod workspace;
 pub mod worktree;
 
@@ -49,7 +53,7 @@ use std::path::PathBuf;
 
 fn usage() {
     println!(
-        "{}\n\n{}\n  {}            Open the interactive cockpit (master command)\n  {}                     Short alias for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n",
+        "{}\n\n{}\n  {}            Open the interactive cockpit (master command)\n  {}                     Short alias for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n  map                           The repository's modules and loops\n  docs [check|write]            Architecture pages in docs/architecture\n  rules [check|run <id>]        Rules about behaviour, and their tests\n",
         ui::banner(),
         ui::color::bold("Usage"),
         ui::color::orange("claude-cockpit"),
@@ -1304,6 +1308,19 @@ pub fn run() -> Result<()> {
         Some("--help") | Some("-h") | Some("help") => {
             usage();
             Ok(())
+        }
+        Some("map") => visualcli::map().map(|_| ()),
+        Some("docs") | Some("rules") => {
+            let found = if command == Some("docs") { visualcli::docs(&args[1..]) } else { visualcli::rules(&args[1..]) };
+            // 1 means something needs a person, 2 that it could not be told.
+            match found {
+                Ok(false) => Ok(()),
+                Ok(true) => std::process::exit(1),
+                Err(error) => {
+                    eprintln!("{}", ui::color::red(&format!("Error: {error:#}")));
+                    std::process::exit(2)
+                }
+            }
         }
         Some("dashboard") | Some("accounts") => dashboard(),
         Some("notes") => {

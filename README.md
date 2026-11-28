@@ -195,6 +195,34 @@ An account is for Claude Code, Codex or Pi:
 transcript editing are Claude Code only. The desktop app, and what each agent
 supports, are described in [gui/README.md](gui/README.md).
 
+## Map, docs and rules (cpit)
+
+Run these inside a git repository. None of them uses AI.
+
+```
+cpit map                 modules, areas and dependency loops
+cpit docs check          are the pages in docs/architecture current? exit 1 if not
+cpit docs write          write or update them
+cpit rules check         what needs a look: exit 1 if anything does
+cpit rules run <id>      run a rule's test
+```
+
+- **Map.** Each Rust or JavaScript/TypeScript file is a module. Rust is parsed;
+  JavaScript is matched by text. To group modules your way, add
+  `.cockpit/map.json`: `{"areas":[{"name":"…","paths":["src/x/","src/y.rs"]}]}`.
+- **Docs.** A package diagram and each area's modules and public types, as
+  Markdown with Mermaid. Only the text between `cockpit:begin` and
+  `cockpit:end` is replaced.
+- **Rules.** `.cockpit/rules.json` holds what must hold, the code it is about
+  (a file, or in Rust one function or type) and an optional test command. A
+  rule is flagged when that code changes, ignoring comments and layout, here or
+  in another worktree's own work. A test runs only after you approve that exact
+  command on this computer, because the file comes with the repository. Results
+  are kept on this computer with the commit and a hash of the code they ran on.
+
+A flag does not mean a rule is broken, and a passing test shows only what the
+command checks.
+
 ## Panes: opening (cpit)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.
