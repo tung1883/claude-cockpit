@@ -5,6 +5,10 @@
 //! on `<id>.lock` beside it. A layout whose lock is free belongs to no running
 //! cpit and can be restored; so several windows never overwrite each other.
 //!
+//! A running window also writes down which panes are running in it, so the
+//! terminal app and the desktop app, used at once, do not open one session
+//! twice, change it under the other, or remove a worktree a pane works in.
+//!
 //! Which session a Claude pane is in changes with `/clear` and `/resume`, so a
 //! `SessionStart` hook (`cpit session-track`, see `plugin.rs`) writes it to the
 //! pane's track file.
@@ -41,6 +45,22 @@ pub struct Workspace {
     pub cwd: PathBuf,
     pub focus: usize,
     pub panes: Vec<SavedPane>,
+    /// Which app wrote it: "terminal" or "desktop". Older cpit wrote nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub app: String,
+    /// The panes whose program is running now (not those kept after ending).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub running: Vec<Running>,
+}
+
+/// A pane running now.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Running {
+    pub profile: String,
+    /// The agent's session; None for a shell.
+    pub session_id: Option<String>,
+    /// The folder it works in.
+    pub dir: PathBuf,
 }
 
 pub fn dir() -> PathBuf {
@@ -125,6 +145,7 @@ impl Store {
         std::fs::create_dir_all(dir).ok()?;
         let path = dir.join(format!("{}.json", uuid::Uuid::new_v4()));
         let lock = Some(lock(&path)?);
+        *OWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.clone());
         Some(Store { path, lock, written: String::new() })
     }
 
@@ -149,12 +170,93 @@ impl Store {
 
 impl Drop for Store {
     fn drop(&mut self) {
+        let mut own = OWN.lock().unwrap_or_else(|e| e.into_inner());
+        if own.as_deref() == Some(self.path.as_path()) {
+            *own = None;
+        }
+        drop(own);
         // The layout stays (that is the point); a lock with no layout goes.
         drop(self.lock.take());
         if !self.path.exists() {
             let _ = std::fs::remove_file(self.path.with_extension("lock"));
         }
     }
+}
+
+// ------------------------------------------------------------------ in use
+
+/// This window's own layout, to tell its panes from another window's.
+static OWN: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// The layouts of the cpit windows running now: those whose lock is taken.
+fn live_in(dir: &Path) -> Vec<(PathBuf, Workspace)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .filter(|path| lock(path).is_none())
+        .filter_map(|path| Some((path.clone(), serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()?)))
+        .collect()
+}
+
+/// What a layout says is running. Older cpit wrote no such list: all its panes
+/// are taken to be running, which may refuse more than needed, never less.
+fn running_of(ws: &Workspace) -> Vec<Running> {
+    if !ws.app.is_empty() {
+        return ws.running.clone();
+    }
+    ws.panes
+        .iter()
+        .map(|p| Running { profile: p.profile.clone(), session_id: if p.shell { None } else { p.session_id.clone() }, dir: p.worktree.as_ref().map_or_else(|| p.project.clone(), |w| w.path.clone()) })
+        .collect()
+}
+
+fn place(ws: &Workspace, own: bool) -> String {
+    match (own, ws.app.as_str()) {
+        (true, _) => "a pane here".to_string(),
+        (_, "desktop") => "the desktop app".to_string(),
+        (_, "terminal") => "the terminal app (cpit)".to_string(),
+        _ => "another cpit window".to_string(),
+    }
+}
+
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let plain = |p: &Path| {
+        let s = p.to_string_lossy().replace('\\', "/");
+        let s = s.trim_end_matches('/').to_string();
+        if cfg!(windows) { s.to_lowercase() } else { s }
+    };
+    let (a, b) = (plain(a), plain(b));
+    a == b || a.starts_with(&format!("{b}/"))
+}
+
+fn first_place(dir: &Path, include_own: bool, wanted: impl Fn(&Running) -> bool) -> Option<String> {
+    let own = OWN.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    live_in(dir).into_iter().find_map(|(path, ws)| {
+        let mine = own.as_deref() == Some(path.as_path());
+        (include_own || !mine).then(|| running_of(&ws).iter().any(&wanted).then(|| place(&ws, mine))).flatten()
+    })
+}
+
+/// Where a session is running in a cpit window: `id` of `profile` (any
+/// account's copy when None), or with no `id`, any agent of `profile`. This
+/// window's own panes count only with `include_own`. Says where, as words.
+pub fn running_in(dir: &Path, profile: Option<&str>, id: Option<&str>, include_own: bool) -> Option<String> {
+    first_place(dir, include_own, |r| profile.map_or(true, |p| r.profile == p) && r.session_id.is_some() && id.map_or(true, |id| r.session_id.as_deref() == Some(id)))
+}
+
+pub fn running(profile: Option<&str>, id: Option<&str>, include_own: bool) -> Option<String> {
+    running_in(&dir(), profile, id, include_own)
+}
+
+/// Where a pane works in `folder`, or a folder inside it.
+pub fn folder_in(dir: &Path, folder: &Path, include_own: bool) -> Option<String> {
+    first_place(dir, include_own, |r| same_folder(&r.dir, folder))
+}
+
+pub fn folder_used(folder: &Path, include_own: bool) -> Option<String> {
+    folder_in(&dir(), folder, include_own)
 }
 
 /// A layout no running cpit owns.
@@ -347,7 +449,7 @@ pub fn plan(ws: &Workspace, facts: &impl Facts, mut new_id: impl FnMut() -> Stri
                 }
                 panes.push(Planned { saved: p.clone(), dir, start });
             }
-            Err(why) => skipped.push(format!("{}: {why}", describe(&Workspace { cwd: PathBuf::new(), focus: 0, panes: vec![p.clone()] }).trim_start_matches("1 pane · "))),
+            Err(why) => skipped.push(format!("{}: {why}", describe(&Workspace { cwd: PathBuf::new(), focus: 0, panes: vec![p.clone()], ..Default::default() }).trim_start_matches("1 pane · "))),
         }
     }
     (panes, focus, skipped)
@@ -368,7 +470,43 @@ mod tests {
     }
 
     fn ws(panes: Vec<SavedPane>) -> Workspace {
-        Workspace { cwd: "/c".into(), focus: 0, panes }
+        Workspace { cwd: "/c".into(), focus: 0, panes, ..Default::default() }
+    }
+
+    #[test]
+    fn what_another_running_window_has_open_is_seen() {
+        let d = temp("elsewhere");
+        std::fs::create_dir_all(&d).unwrap();
+        let write = |name: &str, ws: &Workspace| std::fs::write(d.join(format!("{name}.json")), serde_json::to_string(ws).unwrap()).unwrap();
+        let run = |profile: &str, id: Option<&str>, dir: &str| Running { profile: profile.into(), session_id: id.map(str::to_string), dir: dir.into() };
+        // The desktop app, running: a session, and a shell in a worktree.
+        write("desk", &Workspace { app: "desktop".into(), running: vec![run("main", Some("s1"), "/repo"), run("main", None, "/wt/feature")], panes: vec![pane("main", "/repo", Some("s1")), pane("main", "/repo", Some("ended"))], ..ws(vec![]) });
+        let held = lock(&d.join("desk.json")).unwrap();
+        // An older terminal app, running, which listed only its panes.
+        write("old", &ws(vec![pane("work", "/site", Some("s2"))]));
+        let held_old = lock(&d.join("old.json")).unwrap();
+        // A layout nothing runs any more.
+        write("gone", &Workspace { app: "terminal".into(), running: vec![run("main", Some("s3"), "/x")], ..ws(vec![]) });
+
+        assert_eq!(running_in(&d, Some("main"), Some("s1"), false).as_deref(), Some("the desktop app"));
+        assert_eq!(running_in(&d, None, Some("s1"), false).as_deref(), Some("the desktop app"), "any account's copy");
+        assert_eq!(running_in(&d, Some("work"), Some("s1"), false), None, "another account's session of that id");
+        assert_eq!(running_in(&d, Some("main"), Some("ended"), false), None, "kept after ending is not running");
+        assert_eq!(running_in(&d, Some("work"), Some("s2"), false).as_deref(), Some("another cpit window"));
+        assert_eq!(running_in(&d, Some("work"), None, false).as_deref(), Some("another cpit window"), "the account is in use");
+        assert_eq!(running_in(&d, Some("main"), Some("s3"), false), None, "nothing runs that layout");
+        assert_eq!(folder_in(&d, Path::new("/wt/feature"), false).as_deref(), Some("the desktop app"));
+        assert_eq!(folder_in(&d, Path::new("/WT/"), false).as_deref(), if cfg!(windows) { Some("the desktop app") } else { None });
+        assert_eq!(folder_in(&d, Path::new("/wt/other"), false), None);
+
+        // This window's own layout counts only when asked.
+        *OWN.lock().unwrap() = Some(d.join("desk.json"));
+        assert_eq!(running_in(&d, Some("main"), Some("s1"), false), None);
+        assert_eq!(running_in(&d, Some("main"), Some("s1"), true).as_deref(), Some("a pane here"));
+        *OWN.lock().unwrap() = None;
+        drop((held, held_old));
+        assert_eq!(running_in(&d, Some("main"), Some("s1"), false), None, "a window that quit holds nothing");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -469,6 +607,8 @@ mod tests {
         let mut shell = pane("main", "/sh", None);
         shell.shell = true;
         let layout = Workspace {
+            app: String::new(),
+            running: Vec::new(),
             cwd: "/c".into(),
             focus: 7,
             panes: vec![

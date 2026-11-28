@@ -25,6 +25,8 @@ const LIMITS_EVERY: Duration = Duration::from_secs(5);
 type Input = Arc<Mutex<Box<dyn Write + Send>>>;
 
 struct Pane {
+    /// Its program ended at its account's limit; kept to be handed off.
+    ended: bool,
     account: String,
     /// None for a plain shell.
     agent: Option<Agent>,
@@ -245,10 +247,15 @@ impl Host {
             .map(|(k, _)| *k)
     }
 
-    /// Whether a pane is running for `account` (and, if given, its session):
-    /// what must not be deleted or removed from under it.
-    pub fn in_use(&self, account: &str, session: Option<&str>) -> bool {
-        self.panes.values().any(|p| p.agent.is_some() && p.account == account && session.map_or(true, |id| p.current_session().as_deref() == Some(id)))
+    /// Where a pane is running for `account` (and, if given, its session),
+    /// here or in the terminal app: what must not be deleted or changed from
+    /// under it.
+    pub fn in_use(&self, account: &str, session: Option<&str>) -> Option<String> {
+        let here = self.panes.values().any(|p| !p.ended && p.agent.is_some() && p.account == account && session.map_or(true, |id| p.current_session().as_deref() == Some(id)));
+        if here {
+            return Some("a pane here".to_string());
+        }
+        workspace::running(Some(account), session, false)
     }
 
     /// Takes over a saved layout: it is deleted once the new panes are saved.
@@ -318,6 +325,9 @@ impl Host {
         if !remove_worktree {
             return Some(format!("worktree {} kept at {}", info.name, info.path.display()));
         }
+        if let Some(place) = workspace::folder_used(&info.path, false) {
+            return Some(format!("worktree {} kept: a pane in {place} works there", info.name));
+        }
         if worktree::status(&info.path, &info.base).changed > 0 {
             return Some(format!("worktree {} kept: it has uncommitted changes", info.name));
         }
@@ -347,6 +357,9 @@ impl Host {
             p.agent.is_some_and(|a| a.can_hand_off()) && p.current_session().is_some() && quota::load(&p.account).and_then(|q| quota::limit(&q)).is_some()
         });
         if at_limit {
+            if let Some(pane) = self.panes.get_mut(&key) {
+                pane.ended = true;
+            }
             return true;
         }
         if let Some(pane) = self.panes.remove(&key) {
@@ -369,7 +382,18 @@ impl Host {
             saved.push(pane.saved(mode_of(mode)));
         }
         saved.extend(self.lost.iter().cloned());
-        if store.save(&workspace::Workspace { cwd: self.cwd.clone(), focus, panes: saved }) {
+        // What runs now, for the terminal app to see (see `workspace`).
+        let running = self
+            .panes
+            .values()
+            .filter(|p| !p.ended)
+            .map(|p| workspace::Running {
+                profile: p.account.clone(),
+                session_id: if p.agent.is_some() { p.current_session() } else { None },
+                dir: p.worktree.as_ref().map_or_else(|| p.dir.clone(), |w| w.path.clone()),
+            })
+            .collect();
+        if store.save(&workspace::Workspace { cwd: self.cwd.clone(), focus, panes: saved, app: "desktop".to_string(), running }) {
             if let Some(claim) = self.claim.take() {
                 claim.finish();
             }
@@ -531,6 +555,7 @@ fn spawn(app: &AppHandle, shared: &Shared, key: u32, command: CommandBuilder, co
     });
 
     let pane = Pane {
+        ended: false,
         account: String::new(),
         agent: None,
         dir: PathBuf::new(),
@@ -605,11 +630,14 @@ pub fn open(app: &AppHandle, shared: &Shared, spec: OpenSpec) -> Result<PaneInfo
         if host.panes.len() >= MAX_PANES {
             bail!("pane limit reached");
         }
-        // Two agents must not write one transcript.
+        // Two agents must not write one transcript, here or in the terminal app.
         if let Some(existing) = spec.resume.as_deref().filter(|_| !spec.shell).and_then(|id| host.running_session(&spec.account, id)) {
             let mut found = info(existing, &host.panes[&existing]);
             found.duplicate_of = Some(existing);
             return Ok(found);
+        }
+        if let Some(place) = spec.resume.as_deref().filter(|_| !spec.shell).and_then(|id| workspace::running(Some(&spec.account), Some(id), false)) {
+            bail!("that session is open in {place}; close it there first");
         }
         host.cwd.clone()
     };

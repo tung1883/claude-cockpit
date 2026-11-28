@@ -414,6 +414,11 @@ pub(crate) fn open_folder_sessions(profiles: &[profiles::Profile], mark: i64, fr
             "delete" => {
                 if let Some(file) = group.sessions.iter().find(|s| s.id == id) {
                     let short = &id[..id.len().min(8)];
+                    if let Some(place) = workspace::running(Some(from), Some(&id), true) {
+                        println!("{}", ui::color::red(&format!("That session is open in {place}. Close it there first.")));
+                        picker::prompt_line("Press Enter...")?;
+                        return Ok(None);
+                    }
                     let n_folders = sessions::folder_count(&file.file);
                     let scope = if n_folders > 1 { format!(" (touched {n_folders} folders; removed from all)") } else { String::new() };
                     let confirm = picker::prompt_line(&format!("Type {short} to confirm delete{scope}: "))?;
@@ -584,7 +589,11 @@ fn dispatch(term: &mut ui::Terminal, profiles: &[profiles::Profile], mark: i64, 
             let place = request.dir.as_ref().map(|d| format!(" in {}", d.display())).unwrap_or_default();
             println!("{} {verb} as {}{place} — exit Claude to return here\n", ui::color::dim(ui::glyph::spark()), ui::color::orange(&request.profile));
             let args = request.resume.as_deref().map_or_else(Vec::new, |id| agent::resume_args(&request.profile, id));
-            if let Err(e) = launch::launch_in(&request.profile, &args, request.dir.as_deref()) {
+            // Two agents must not write one session, in this app or the other.
+            if let Some(place) = request.resume.as_deref().and_then(|id| workspace::running(Some(&request.profile), Some(id), true)) {
+                eprintln!("{}", ui::color::red(&format!("That session is open in {place}. Close it there first.")));
+                picker::prompt_line("Press Enter...")?;
+            } else if let Err(e) = launch::launch_in(&request.profile, &args, request.dir.as_deref()) {
                 eprintln!("{}", ui::color::red(&format!("{e}")));
                 picker::prompt_line("Press Enter...")?;
             }

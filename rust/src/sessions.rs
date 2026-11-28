@@ -1535,15 +1535,24 @@ fn browse(profiles: &[Profile], mark: i64, scope: Scope, pick: bool) -> anyhow::
             match ask {
                 Ask::Delete(v) => {
                     if !raw.ctrl && matches!(raw.code, KeyCode::Char('y') | KeyCode::Char('Y')) {
-                        let n = v.len();
+                        let (mut n, mut kept) = (0, None);
                         for &i in &v {
                             let s = &m.sessions[i];
+                            // One a pane is running, here or in the other app, stays.
+                            if let Some(place) = crate::workspace::running(Some(&s.acct), Some(&s.id), true) {
+                                kept = Some(place);
+                                continue;
+                            }
                             let sf = SessionFile { id: s.id.clone(), file: s.file.clone(), modified: s.modified };
                             let _ = session::delete_session(&crate::paths::profile_dir(&s.acct), &sf);
+                            n += 1;
                         }
                         u.picked.clear();
                         m = Model::load(profiles, &scope);
                         u.flash = format!("deleted {n} session{}", if n == 1 { "" } else { "s" });
+                        if let Some(place) = kept {
+                            u.flash.push_str(&format!("; kept what is open in {place}"));
+                        }
                     } else {
                         u.flash = "cancelled".into();
                     }

@@ -119,8 +119,8 @@ pub fn editor_save(token: u64, editing: State<'_, Editing>, shared: State<'_, Sh
     with(&editing, token, |open| {
         // Held while saving, so no pane can open it in between.
         let host = shared.lock().map_err(|_| "the pane list is unavailable".to_string())?;
-        if host.in_use(&open.account, Some(&open.id)) {
-            return Err("this session is open in a pane, which would write over your changes. Close the pane first, or fork instead.".to_string());
+        if let Some(place) = host.in_use(&open.account, Some(&open.id)) {
+            return Err(format!("this session is open in {place}, which would write over your changes. Close it there first, or fork instead."));
         }
         let backup = open.editor.save()?;
         Ok(Saved { backup, view: open.editor.view() })
@@ -158,8 +158,8 @@ pub fn sync_accounts(from: String, to: String, plugins: Vec<String>, skills: Vec
     claude_account(&from)?;
     claude_account(&to)?;
     let host = shared.lock().map_err(|_| "the pane list is unavailable".to_string())?;
-    if host.in_use(&to, None) {
-        return Err(format!("{to} has open panes; close them first, as Claude Code writes the same settings"));
+    if let Some(place) = host.in_use(&to, None) {
+        return Err(format!("{to} has panes open in {place}; close them first, as Claude Code writes the same settings"));
     }
     let chosen = |names: Vec<String>| (!names.is_empty()).then_some(sync::Selection::Some(names));
     let spec = sync::SyncSpec { plugins: chosen(plugins), skills: chosen(skills), mcp: chosen(mcp) };

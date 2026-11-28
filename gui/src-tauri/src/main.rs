@@ -115,8 +115,8 @@ fn clone_session(account: String, id: String) -> Answer<String> {
 fn delete_session(account: String, id: String, shared: State<'_, Shared>) -> Answer<()> {
     // Held while deleting, so no pane can open it in between.
     let host = lock(&shared)?;
-    if host.in_use(&account, Some(&id)) {
-        return Err("that session is open in a pane; close the pane first".to_string());
+    if let Some(place) = host.in_use(&account, Some(&id)) {
+        return Err(format!("that session is open in {place}; close it there first"));
     }
     text(manage::delete_session(&account, &id))
 }
@@ -127,8 +127,8 @@ fn remove_account(name: String, typed: String, shared: State<'_, Shared>) -> Ans
         return Err("the name typed does not match".to_string());
     }
     let host = lock(&shared)?;
-    if host.in_use(&name, None) {
-        return Err("that account has open panes; close them first".to_string());
+    if let Some(place) = host.in_use(&name, None) {
+        return Err(format!("that account has panes open in {place}; close them first"));
     }
     text(claude_cockpit::profiles::remove_profile(&name).map(|_| ()))
 }

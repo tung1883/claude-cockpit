@@ -260,6 +260,15 @@ downloads its model checker into `~/.quint`. A result says which version of the
 model it is about. A model describes the code: that it holds says nothing about
 code it leaves out. See `docs/models/README.md`.
 
+## The terminal app and the desktop app at once
+
+They can run side by side. Each writes down which panes it is running, and
+neither opens a session the other has open, edits or deletes it, or removes
+a worktree a pane of the other works in; it says where the session is open
+instead. A session started outside panes (cpit with session wrapping off) is
+not written down, and versions before this one do not write down which panes
+are running: all their panes count as running.
+
 ## Panes: opening (cpit)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.

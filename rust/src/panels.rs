@@ -1247,6 +1247,9 @@ fn open_in(panes: &mut Vec<Pane>, focus: &mut usize, target: &Target, cols: u16,
         let toast = reveal(panes, focus, i, cols, rows);
         return Ok(toast.or_else(|| Some("that session is already open".to_string())));
     }
+    if let Some(place) = target.resume.as_deref().and_then(|id| workspace::running(Some(&target.profile), Some(id), false)) {
+        return Ok(Some(format!("that session is open in {place}: close it there first")));
+    }
     if panes.len() >= MAX_TOTAL {
         return Ok(Some("pane limit reached".to_string()));
     }
@@ -1408,7 +1411,18 @@ impl Keeper {
         // The main screen is not part of a layout: it is opened when wanted.
         let home: Vec<bool> = panes.iter().map(|p| p.home.is_some()).collect();
         let saved = panes.iter().filter(|p| p.home.is_none()).map(Pane::saved).chain(self.lost.iter().cloned()).collect();
-        if store.save(&workspace::Workspace { cwd: self.cwd.clone(), focus: saved_focus(&home, focus), panes: saved }) {
+        // What runs now, for the other app to see (see `workspace`).
+        let running = panes
+            .iter()
+            .filter(|p| p.home.is_none() && !p.ended)
+            .map(|p| workspace::Running {
+                profile: p.meta.profile.clone(),
+                session_id: if p.claude { p.saved().session_id } else { None },
+                dir: p.meta.worktree.as_ref().map_or_else(|| p.meta.project.clone(), |w| w.path.clone()),
+            })
+            .collect();
+        let layout = workspace::Workspace { cwd: self.cwd.clone(), focus: saved_focus(&home, focus), panes: saved, app: "terminal".to_string(), running };
+        if store.save(&layout) {
             if let Some(claim) = self.claim.take() {
                 claim.finish();
             }
@@ -2267,7 +2281,10 @@ fn close_pane(panes: &mut Vec<Pane>, focus: &mut usize, idx: usize) -> Result<Cl
     }
     let quit = remove_pane(panes, focus, idx);
     let toast = info.map(|i| {
-        if remove {
+        let elsewhere = workspace::folder_used(&i.path, false);
+        if let (true, Some(place)) = (remove, &elsewhere) {
+            format!("worktree {} kept: a pane in {place} works there", i.name)
+        } else if remove {
             match remove_worktree_retry(&i) {
                 Ok(()) => format!("worktree {} removed (branch {} kept)", i.name, i.branch),
                 Err(e) => format!("could not remove worktree: {e}"),

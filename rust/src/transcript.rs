@@ -1055,6 +1055,10 @@ impl State {
     }
 
     fn save(&mut self) -> std::io::Result<()> {
+        // A running agent would write over the edit, or the edit over it.
+        if let Some(place) = crate::workspace::running(None, Some(&self.id), true) {
+            return Err(std::io::Error::other(format!("the session is open in {place}; close it there first, or fork instead")));
+        }
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
         let bak = PathBuf::from(format!("{}.bak-{stamp}", self.file.display()));
         std::fs::copy(&self.file, &bak)?;
