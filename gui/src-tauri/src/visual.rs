@@ -114,13 +114,21 @@ pub struct Process {
     flow: flows::Flow,
     /// What to ask an agent for; the person decides whether to send it.
     prompt: String,
+    /// How its models stand.
+    checks: Vec<models::ModelStatus>,
+    /// Where its diagrams' boxes were placed, by diagram number.
+    layout: BTreeMap<String, flows::Positions>,
 }
 
 #[tauri::command(async)]
 pub fn flows_list(dir: String) -> Answer<Processes> {
     let root = root(&dir)?;
     let found = text(flows::list(&root))?;
-    let flows = found.into_iter().map(|flow| Process { prompt: flows::agent_prompt(&flow), flow }).collect();
+    let mut placed = flows::layouts(&root);
+    let flows = found
+        .into_iter()
+        .map(|flow| Process { prompt: flows::agent_prompt(&flow), checks: models::status(&root, &flow.models), layout: placed.remove(&flow.name).unwrap_or_default(), flow })
+        .collect();
     Ok(Processes { root: root.display().to_string(), flows })
 }
 

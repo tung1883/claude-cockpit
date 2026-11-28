@@ -233,6 +233,12 @@ step links the code that does it:
 checking --> refused : target already has it
 ```
 
+In the desktop app's Processes screen, states, steps and participants can be
+added, renamed, linked to code and deleted, which edits the page's Mermaid.
+Dragging a participant changes their order in the page. Dragging a state
+changes only where cpit draws it, kept in `.cockpit/layout.json`; GitHub lays
+diagrams out its own way.
+
 A page is a draft until a person marks it reviewed, which only the desktop
 app's Processes screen does. `cpit docs check` then reports it when the linked
 code or the diagram changes, and when a link leads nowhere. Nothing checks that

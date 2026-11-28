@@ -25,7 +25,8 @@ fn a_state_diagram_is_read_with_its_groups_ends_and_links() {
     assert_eq!(d.boxes.iter().map(|b| (b.id.as_str(), b.label.as_str(), b.group.as_deref())).collect::<Vec<_>>(), [
         ("checking", "Being checked", None), ("start:", "start:", None), ("copying", "copying", None), ("start:copying", "start:copying", Some("copying")), ("data", "data", Some("copying")), ("end:", "end:", None)
     ]);
-    assert_eq!(d.steps[1], Step { from: "checking".into(), to: "copying".into(), text: "it is: free".into(), dashed: false, code: vec!["a.rs#f".into(), "b.rs".into()] });
+    assert_eq!(d.steps[1], Step { from: "checking".into(), to: "copying".into(), text: "it is: free".into(), dashed: false, code: vec!["a.rs#f".into(), "b.rs".into()], line: 6, code_lines: vec![5], arrow: "-->".into() });
+    assert_eq!((d.header, d.close, d.boxes[0].line, d.boxes[2].line), (1, 13, Some(3), None));
     assert_eq!(d.unread, ["note right of data : hm"]);
     assert_eq!(loose, ["x.rs", "tail.rs"]);
     assert!(read_diagram("flowchart LR\n a-->b").is_none() && read_diagram("").is_none());
@@ -38,6 +39,8 @@ fn a_sequence_diagram_is_read_with_frames_notes_and_arrow_kinds() {
     assert_eq!(d.steps.iter().map(|s| (s.from.as_str(), s.to.as_str(), s.text.as_str(), s.dashed)).collect::<Vec<_>>(),
         [("u", "app", "go: now", false), ("app", "u", "no", true), ("app", "worker", "stop", false), ("worker", "u", "later", false)]);
     assert_eq!(d.steps[0].code, ["a.rs"]);
+    assert_eq!(d.steps.iter().map(|s| (s.line, s.arrow.as_str())).collect::<Vec<_>>(), [(4, "->>"), (6, "-->>"), (8, "-x"), (11, "-)")]);
+    assert_eq!(d.boxes[0].line, Some(2));
     assert_eq!(d.rows.len(), 4 + 3 + 1);
     assert_eq!(d.unread, ["box what", "u~>app: odd"]);
 }
@@ -83,6 +86,43 @@ fn a_page_is_draft_until_reviewed_and_flagged_when_code_or_diagram_changes() {
     let broken = get(&root, "handoff").unwrap();
     assert_eq!(broken.status, Status::Broken);
     assert!(mark_reviewed(&root, "handoff", &broken.diagram_hash, &seen(&broken)).is_err());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn line_numbers_are_the_pages_and_a_plain_state_is_declared() {
+    let root = repo("lines");
+    put(&root, "# T\n\n```mermaid\nstateDiagram-v2\n    state waiting\n    %% code: src/lib.rs#copy\n    waiting --> done : go\n```\n\n```mermaid\nsequenceDiagram\n    a-->b: dotted\n```\n");
+    let flow = get(&root, "handoff").unwrap();
+    let (states, seq) = (&flow.diagrams[0], &flow.diagrams[1]);
+    assert_eq!((states.header, states.close, states.boxes[0].line), (3, 7, Some(4)));
+    assert_eq!((states.steps[0].line, states.steps[0].code_lines.as_slice()), (6, [5].as_slice()));
+    assert!(states.unread.is_empty());
+    assert_eq!((seq.header, seq.close, seq.steps[0].line, seq.steps[0].dashed), (10, 12, 11, true));
+    let lines: Vec<&str> = flow.text.lines().collect();
+    assert_eq!(lines[states.steps[0].line].trim(), "waiting --> done : go");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_layout_is_kept_per_diagram_and_can_be_forgotten() {
+    let root = repo("layout");
+    assert!(layouts(&root).is_empty());
+    save_layout(&root, "hand-off", 0, Some(Positions::from([("checking".to_string(), [10.4, 20.0]), ("start:".to_string(), [0.0, 0.0])]))).unwrap();
+    save_layout(&root, "hand-off", 1, Some(Positions::from([("app".to_string(), [5.0, 5.0])]))).unwrap();
+    assert_eq!(layouts(&root)["hand-off"]["0"]["checking"], [10.0, 20.0]);
+    save_layout(&root, "hand-off", 0, None).unwrap();
+    assert_eq!(layouts(&root)["hand-off"].keys().collect::<Vec<_>>(), ["1"]);
+    assert!(save_layout(&root, "hand-off", 0, Some(Positions::from([("x".to_string(), [f64::NAN, 0.0])]))).is_err());
+    assert!(save_layout(&root, "../x", 0, None).is_err());
+    // What else the file holds stays; a broken file is not written over.
+    let text = std::fs::read_to_string(root.join(LAYOUT_FILE)).unwrap().replacen('{', "{\n  \"mine\": 1,", 1);
+    std::fs::write(root.join(LAYOUT_FILE), &text).unwrap();
+    save_layout(&root, "other", 0, Some(Positions::from([("a".to_string(), [1.0, 1.0])]))).unwrap();
+    assert!(std::fs::read_to_string(root.join(LAYOUT_FILE)).unwrap().contains("\"mine\": 1"));
+    std::fs::write(root.join(LAYOUT_FILE), "{ broken").unwrap();
+    assert!(save_layout(&root, "other", 0, None).is_err() && layouts(&root).is_empty());
+    assert_eq!(std::fs::read_to_string(root.join(LAYOUT_FILE)).unwrap(), "{ broken");
     let _ = std::fs::remove_dir_all(&root);
 }
 

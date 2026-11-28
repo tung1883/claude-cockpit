@@ -47,6 +47,12 @@ pub struct Step {
     pub dashed: bool,
     /// The code it names, as written (`path` or `path#item`).
     pub code: Vec<String>,
+    /// Its line in the page, from 0, and those of the `%% code:` lines naming
+    /// its code: what an edit changes.
+    pub line: usize,
+    pub code_lines: Vec<usize>,
+    /// As written: `-->` in a state diagram, `->>`, `-->>`… in a sequence.
+    pub arrow: String,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -73,6 +79,8 @@ pub struct Box_ {
     pub label: String,
     /// For a state inside another: which.
     pub group: Option<String>,
+    /// The line declaring it, if one does (`state "…" as id`, `participant`).
+    pub line: Option<usize>,
 }
 
 #[derive(Serialize, Debug)]
@@ -85,11 +93,15 @@ pub struct Diagram {
     pub rows: Vec<Row>,
     /// Lines this reader does not draw. GitHub may.
     pub unread: Vec<String>,
+    /// The line saying what kind of diagram it is, and the one closing the
+    /// block, in the page.
+    pub header: usize,
+    pub close: usize,
 }
 
 fn add_box(boxes: &mut Vec<Box_>, id: &str, group: Option<&str>) {
     if !boxes.iter().any(|b| b.id == id) {
-        boxes.push(Box_ { id: id.to_string(), label: id.to_string(), group: group.map(str::to_string) });
+        boxes.push(Box_ { id: id.to_string(), label: id.to_string(), group: group.map(str::to_string), line: None });
     }
 }
 
@@ -98,22 +110,44 @@ fn code_of(line: &str) -> Option<Vec<String>> {
     Some(rest.split([',', ' ']).filter(|s| !s.is_empty()).map(str::to_string).collect())
 }
 
+/// Code links read and not yet taken by a step, and the line being read.
+#[derive(Default)]
+struct Waiting {
+    names: Vec<String>,
+    lines: Vec<usize>,
+    at: usize,
+}
+
+impl Waiting {
+    fn step(&mut self, from: String, to: String, text: &str, arrow: &str, dashed: bool) -> Step {
+        Step { from, to, text: text.trim().to_string(), dashed, code: std::mem::take(&mut self.names), line: self.at, code_lines: std::mem::take(&mut self.lines), arrow: arrow.to_string() }
+    }
+}
+
+/// Notes that the box `id` is declared on the line being read.
+fn declared(d: &mut Diagram, id: &str, at: usize) {
+    if let Some(b) = d.boxes.iter_mut().find(|b| b.id == id) {
+        b.line.get_or_insert(at);
+    }
+}
+
 fn plain_name(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '-')
 }
 
 /// Reads the part of Mermaid these two kinds of diagram mostly use. None if it
-/// is another kind of diagram.
+/// is another kind of diagram. Line numbers count from the first line of
+/// `source`.
 pub fn read_diagram(source: &str) -> Option<(Diagram, Vec<String>)> {
-    let mut lines = source.lines().map(str::trim);
+    let mut lines = source.lines().map(str::trim).enumerate();
     let mut loose: Vec<String> = Vec::new();
     // Comments may come before the word that says what kind it is.
-    let head = loop {
-        let line = lines.next()?;
+    let (header, head) = loop {
+        let (at, line) = lines.next()?;
         if let Some(code) = code_of(line) {
             loose.extend(code);
         } else if !line.is_empty() && !line.starts_with("%%") {
-            break line;
+            break (at, line);
         }
     };
     let kind = match head {
@@ -121,15 +155,17 @@ pub fn read_diagram(source: &str) -> Option<(Diagram, Vec<String>)> {
         "sequenceDiagram" => Kind::Sequence,
         _ => return None,
     };
-    let mut d = Diagram { kind, boxes: Vec::new(), steps: Vec::new(), rows: Vec::new(), unread: Vec::new() };
-    let mut waiting: Vec<String> = Vec::new();
+    let mut d = Diagram { kind, boxes: Vec::new(), steps: Vec::new(), rows: Vec::new(), unread: Vec::new(), header, close: source.lines().count() };
+    let mut waiting = Waiting::default();
     let mut groups: Vec<String> = Vec::new();
-    for line in lines {
+    for (at, line) in lines {
+        waiting.at = at;
         if line.is_empty() {
             continue;
         }
         if let Some(code) = code_of(line) {
-            waiting.extend(code);
+            waiting.names.extend(code);
+            waiting.lines.push(at);
             continue;
         }
         if line.starts_with("%%") {
@@ -144,11 +180,11 @@ pub fn read_diagram(source: &str) -> Option<(Diagram, Vec<String>)> {
         }
     }
     // Links with no step under them speak for the whole diagram.
-    loose.append(&mut waiting);
+    loose.append(&mut waiting.names);
     Some((d, loose))
 }
 
-fn state_line(d: &mut Diagram, groups: &mut Vec<String>, waiting: &mut Vec<String>, line: &str) -> bool {
+fn state_line(d: &mut Diagram, groups: &mut Vec<String>, waiting: &mut Waiting, line: &str) -> bool {
     let group = groups.last().cloned();
     if line == "}" {
         return groups.pop().is_some();
@@ -167,6 +203,13 @@ fn state_line(d: &mut Diagram, groups: &mut Vec<String>, waiting: &mut Vec<Strin
             if let Some(b) = d.boxes.iter_mut().find(|b| b.id == id.trim()) {
                 b.label = words.to_string();
             }
+            declared(d, id.trim(), waiting.at);
+            return true;
+        }
+        // state id
+        if plain_name(rest.trim()) {
+            add_box(&mut d.boxes, rest.trim(), group.as_deref());
+            declared(d, rest.trim(), waiting.at);
             return true;
         }
         return false;
@@ -190,14 +233,14 @@ fn state_line(d: &mut Diagram, groups: &mut Vec<String>, waiting: &mut Vec<Strin
         })
     };
     let (Some(from), Some(to)) = (end(from, true), end(to, false)) else { return false };
-    d.steps.push(Step { from, to, text: text.trim().to_string(), dashed: false, code: std::mem::take(waiting) });
+    d.steps.push(waiting.step(from, to, text, "-->", false));
     true
 }
 
 /// The arrows of a sequence diagram, the longest first so none is cut short.
 const ARROWS: [&str; 8] = ["-->>", "->>", "--x", "--)", "-->", "-x", "-)", "->"];
 
-fn sequence_line(d: &mut Diagram, waiting: &mut Vec<String>, line: &str) -> bool {
+fn sequence_line(d: &mut Diagram, waiting: &mut Waiting, line: &str) -> bool {
     let (word, rest) = line.split_once(char::is_whitespace).map_or((line, ""), |(w, r)| (w, r.trim()));
     match word {
         "autonumber" | "activate" | "deactivate" => return true,
@@ -210,6 +253,7 @@ fn sequence_line(d: &mut Diagram, waiting: &mut Vec<String>, line: &str) -> bool
             if let Some(b) = d.boxes.iter_mut().find(|b| b.id == id.trim()) {
                 b.label = label.trim().to_string();
             }
+            declared(d, id.trim(), waiting.at);
             return true;
         }
         "alt" | "opt" | "loop" | "par" | "critical" | "break" | "else" | "and" | "option" | "end" => {
@@ -239,22 +283,23 @@ fn sequence_line(d: &mut Diagram, waiting: &mut Vec<String>, line: &str) -> bool
     add_box(&mut d.boxes, from, None);
     add_box(&mut d.boxes, to, None);
     d.rows.push(Row::Step { step: d.steps.len() });
-    d.steps.push(Step { from: from.to_string(), to: to.to_string(), text: text.trim().to_string(), dashed: arrow.starts_with("--"), code: std::mem::take(waiting) });
+    d.steps.push(waiting.step(from.to_string(), to.to_string(), text, arrow, arrow.starts_with("--")));
     true
 }
 
-/// The bodies of the page's ```mermaid blocks. Err when one is not closed.
-fn mermaid_blocks(text: &str) -> Result<Vec<String>> {
+/// The page's ```mermaid blocks, each with the line its body starts on. Err
+/// when one is not closed.
+fn mermaid_blocks(text: &str) -> Result<Vec<(usize, String)>> {
     let mut out = Vec::new();
-    let mut open: Option<Vec<&str>> = None;
-    for line in text.lines() {
+    let mut open: Option<(usize, Vec<&str>)> = None;
+    for (at, line) in text.lines().enumerate() {
         match &mut open {
-            None if line.trim() == "```mermaid" => open = Some(Vec::new()),
-            Some(body) if line.trim() == "```" => {
-                out.push(body.join("\n"));
+            None if line.trim() == "```mermaid" => open = Some((at + 1, Vec::new())),
+            Some((start, body)) if line.trim() == "```" => {
+                out.push((*start, body.join("\n")));
                 open = None;
             }
-            Some(body) => body.push(line),
+            Some((_, body)) => body.push(line),
             None => {}
         }
     }
@@ -435,10 +480,18 @@ fn describe(root: &Path, name: &str, text: String) -> Flow {
     };
     let mut hash = Sha1::new();
     let mut names: Vec<String> = Vec::new();
-    for block in &blocks {
+    for (start, block) in &blocks {
         hash.update(block.as_bytes());
         hash.update([0]);
-        let Some((diagram, loose)) = read_diagram(block) else { continue };
+        let Some((mut diagram, loose)) = read_diagram(block) else { continue };
+        // From the block's lines to the page's.
+        diagram.header += start;
+        diagram.close = start + block.split('\n').count() - usize::from(block.is_empty());
+        for step in &mut diagram.steps {
+            step.line += start;
+            step.code_lines.iter_mut().for_each(|l| *l += start);
+        }
+        diagram.boxes.iter_mut().filter_map(|b| b.line.as_mut()).for_each(|l| *l += start);
         flow.unlinked_steps += diagram.steps.iter().filter(|s| s.code.is_empty()).count();
         names.extend(loose);
         names.extend(diagram.steps.iter().flat_map(|s| s.code.clone()));
@@ -534,6 +587,10 @@ pub fn get(root: &Path, name: &str) -> Result<Flow> {
 /// Writes a page whole, unless it is no longer what was read as `version`
 /// (None: it must not exist yet). Line endings stay as the file had them.
 fn write_page(file: &Path, text: &str, version: Option<&str>) -> Result<()> {
+    write_any(file, text, version)
+}
+
+fn write_any(file: &Path, text: &str, version: Option<&str>) -> Result<()> {
     if text.len() as u64 > MAX_BYTES {
         bail!("the page is too large");
     }
@@ -599,6 +656,82 @@ pub fn create(root: &Path, name: &str, kind: Kind) -> Result<String> {
     Ok(format!("{FOLDER}/{name}.md"))
 }
 
+// ---------------------------------------------------------------- layouts
+
+/// Where people placed the states of a page's diagrams, kept in the
+/// repository so everyone sees them as placed. The diagrams' meaning is in the
+/// page; this is only how cpit draws them.
+pub const LAYOUT_FILE: &str = ".cockpit/layout.json";
+const MAX_PLACED: usize = 400;
+
+/// Each box's top-left corner, by id.
+pub type Positions = BTreeMap<String, [f64; 2]>;
+
+#[derive(Serialize, serde::Deserialize, Default)]
+struct LayoutFile {
+    /// Page name, then the diagram's number in the page.
+    #[serde(default)]
+    flows: BTreeMap<String, BTreeMap<String, Positions>>,
+    /// Anything else, kept as it is.
+    #[serde(flatten)]
+    other: serde_json::Map<String, serde_json::Value>,
+}
+
+fn layout_path(root: &Path) -> Result<PathBuf> {
+    let dir = root.join(".cockpit");
+    if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
+        bail!("{} is not a plain folder", dir.display());
+    }
+    let file = root.join(LAYOUT_FILE);
+    if std::fs::symlink_metadata(&file).is_ok_and(|m| !m.is_file()) {
+        bail!("{LAYOUT_FILE} is not a plain file");
+    }
+    Ok(file)
+}
+
+fn read_layouts(root: &Path) -> Result<Option<LayoutFile>> {
+    let file = layout_path(root)?;
+    let Ok(text) = read_page(&file) else { return Ok(None) };
+    serde_json::from_str(&text).map(Some).map_err(|e| anyhow!("{LAYOUT_FILE} is not valid, so it is left as it is: {e}"))
+}
+
+/// Every page's placed boxes. A file that cannot be read places nothing.
+pub fn layouts(root: &Path) -> BTreeMap<String, BTreeMap<String, Positions>> {
+    read_layouts(root).ok().flatten().map(|f| f.flows).unwrap_or_default()
+}
+
+/// Keeps where the boxes of diagram `diagram` of page `name` are, or forgets
+/// them (None).
+pub fn save_layout(root: &Path, name: &str, diagram: usize, positions: Option<Positions>) -> Result<()> {
+    if !plain_flow_name(name) {
+        bail!("no process is called `{name}`");
+    }
+    if let Some(placed) = &positions {
+        if placed.len() > MAX_PLACED {
+            bail!("too many boxes to place");
+        }
+        let fine = |id: &str, [x, y]: [f64; 2]| !id.is_empty() && id.len() <= 120 && !id.chars().any(char::is_control) && [x, y].iter().all(|v| v.is_finite() && v.abs() < 100_000.0);
+        if !placed.iter().all(|(id, at)| fine(id, *at)) {
+            bail!("a box's place is not one cpit can keep");
+        }
+    }
+    let mut file = read_layouts(root)?.unwrap_or_default();
+    let page = file.flows.entry(name.to_string()).or_default();
+    match positions {
+        Some(placed) => {
+            page.insert(diagram.to_string(), placed.into_iter().map(|(id, [x, y])| (id, [x.round(), y.round()])).collect());
+        }
+        None => {
+            page.remove(&diagram.to_string());
+        }
+    }
+    file.flows.retain(|_, page| !page.is_empty());
+    let path = layout_path(root)?;
+    let text = serde_json::to_string_pretty(&file)? + "\n";
+    let version = std::fs::read_to_string(&path).ok().map(|t| hex(&Sha1::digest(t.as_bytes())));
+    write_any(&path, &text, version.as_deref())
+}
+
 /// What to ask an agent for, to draft or bring up to date the page `name`.
 /// Sending it is up to the person, and uses their tokens.
 pub fn agent_prompt(flow: &Flow) -> String {
@@ -608,7 +741,7 @@ pub fn agent_prompt(flow: &Flow) -> String {
          Rules for the page:\n\
          - Keep it Markdown with ```mermaid blocks of type stateDiagram-v2 or sequenceDiagram, about 15 boxes at most.\n\
          - Above each transition or message, add a line `%% code: path/from/repo/root.rs#item` naming the code that does it \
-         (item is a function, type or Type::method; leave `#item` out for other languages). If no single place in the code does a step, leave the line out; do not guess.\n\
+         (item is a function, type or Type::method, in Rust, Python or Java; leave `#item` out for other languages). If no single place in the code does a step, leave the line out; do not guess.\n\
          - Describe what the code does, including failure paths, not what it should do. If something looks wrong, say so to me instead of drawing it as intended.\n\
          - Keep any text a person wrote. Do not add or change the `cockpit:flow-reviewed` comment: only a person marks a page reviewed.",
         flow.path
