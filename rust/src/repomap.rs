@@ -12,6 +12,9 @@
 //! scripts that import nothing and share one namespace, names that only another
 //! script in the same folder declares; and calls to Tauri commands by name.
 //! That is rougher than the Rust side.
+//!
+//! Python and Java are parsed with Tree-sitter (see `pyjava`); their tests are
+//! left out.
 
 use anyhow::{anyhow, Result};
 use proc_macro2::{TokenStream, TokenTree};
@@ -79,6 +82,7 @@ pub struct RepoMap {
 
 #[derive(Deserialize)]
 struct AreasFile {
+    #[serde(default)]
     areas: Vec<Area>,
 }
 
@@ -94,6 +98,8 @@ fn language(path: &str) -> Option<&'static str> {
         "rs" => Some("rust"),
         "js" | "mjs" | "cjs" | "jsx" => Some("javascript"),
         "ts" | "tsx" | "mts" | "cts" => Some("typescript"),
+        "py" | "pyi" => Some("python"),
+        "java" => Some("java"),
         _ => None,
     }
 }
@@ -681,6 +687,10 @@ fn loops(modules: &[Module]) -> Vec<Vec<String>> {
 /// The area a file is in when the repository does not say: its folder.
 fn folder_area(path: &str) -> String {
     let dir = folder(path);
+    // A Java package, without the build's folders around it: `src/main/java/`,
+    // or another kind of source there.
+    let dir = format!("/{dir}/").split_once("/src/main/").and_then(|(_, rest)| rest.split_once('/')).map_or(dir.to_string(), |(_, package)| package.trim_end_matches('/').to_string());
+    let dir = dir.as_str();
     let dir = if dir == "src" { "" } else { dir.strip_suffix("/src").unwrap_or(dir) };
     if dir.is_empty() { "(top)".to_string() } else { dir.to_string() }
 }
@@ -691,7 +701,7 @@ fn short_name(path: &str) -> String {
     let plain = file.strip_suffix(".rs").unwrap_or(file);
     // `mod.rs` and `index.ts` are named by their folder.
     match (plain, parts.next()) {
-        ("mod" | "index.ts" | "index.js" | "index.tsx", Some(dir)) => format!("{dir}/{plain}"),
+        ("mod" | "index.ts" | "index.js" | "index.tsx" | "__init__.py", Some(dir)) => format!("{dir}/{plain}"),
         _ => plain.to_string(),
     }
 }
@@ -706,8 +716,8 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
     let files = listed(root)?;
     let crates = crates(root, &files);
     let mut skipped = Vec::new();
-    let (mut rust, mut scripts) = (BTreeMap::new(), BTreeMap::new());
-    let wanted: Vec<&String> = files.iter().filter(|f| language(f).is_some() && !is_generated(f)).collect();
+    let (mut rust, mut scripts, mut parsed_elsewhere) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+    let wanted: Vec<&String> = files.iter().filter(|f| language(f).is_some() && !is_generated(f) && !crate::pyjava::is_test(f)).collect();
     if wanted.len() > MAX_FILES {
         skipped.push(format!("{} files beyond the first {MAX_FILES}", wanted.len() - MAX_FILES));
     }
@@ -722,6 +732,7 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
         }
         match read_source(root, path) {
             Ok(text) if path.ends_with(".rs") => rust.insert(path.clone(), text),
+            Ok(text) if crate::pyjava::lang_of(path).is_some() => parsed_elsewhere.insert(path.clone(), text),
             Ok(text) => scripts.insert(path.clone(), text),
             Err(why) => {
                 skipped.push(format!("{path}: {why}"));
@@ -761,6 +772,29 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
             uses: script_uses.remove(path).unwrap_or_default(),
             types: Vec::new(),
         });
+    }
+    for lang in [crate::pyjava::Lang::Python, crate::pyjava::Lang::Java] {
+        let sources: BTreeMap<String, String> = parsed_elsewhere.iter().filter(|(p, _)| crate::pyjava::lang_of(p) == Some(lang)).map(|(p, t)| (p.clone(), t.clone())).collect();
+        let mut trees = BTreeMap::new();
+        for (path, text) in &sources {
+            match crate::pyjava::parse(lang, text) {
+                Some(tree) => {
+                    trees.insert(path.clone(), tree);
+                }
+                None => skipped.push(format!("{path}: not parsed")),
+            }
+        }
+        let read = match lang {
+            crate::pyjava::Lang::Python => crate::pyjava::python(&sources, &trees),
+            crate::pyjava::Lang::Java => crate::pyjava::java(&sources, &trees),
+        };
+        for (path, found) in read {
+            if found.rough {
+                skipped.push(format!("{path}: read in part, some of it did not parse"));
+            }
+            let text = &sources[&path];
+            modules.push(Module { id: path.clone(), name: short_name(&path), language: language(&path).unwrap_or("python"), lines: text.lines().count(), area: String::new(), uses: found.uses, types: found.types });
+        }
     }
     let present: BTreeSet<String> = modules.iter().map(|m| m.id.clone()).collect();
     for m in &mut modules {
@@ -915,9 +949,10 @@ fn named_items(items: &[syn::Item], of: Option<&str>, name: &str, out: &mut Vec<
 }
 
 /// What the code a link points at amounts to, as a hash: None if it is not
-/// there. For Rust, layout, comments and tests do not count; a link can name
-/// one item (`function`, `Type`, or `Type::method`). Other files are taken
-/// whole, with either kind of line ending.
+/// there. For Rust, Python and Java, layout and comments do not count (nor
+/// tests in Rust); a link can name one item (`function`, `Type`, or
+/// `Type::method`). Other files are taken whole, with either kind of line
+/// ending.
 pub fn fingerprint(root: &Path, path: &str, item: Option<&str>) -> Result<Option<String>> {
     if !root.join(path).exists() {
         return Ok(None);
@@ -939,6 +974,11 @@ pub fn excerpt(root: &Path, path: &str, item: Option<&str>) -> Result<Option<(us
     let lines: Vec<&str> = text.lines().collect();
     let (first, last) = match item {
         None => (1, lines.len()),
+        Some(item) if crate::pyjava::lang_of(path).is_some() => {
+            let lang = crate::pyjava::lang_of(path).expect("checked above");
+            let Some(found) = crate::pyjava::lines_of(lang, &text, item) else { return Ok(None) };
+            found
+        }
         Some(item) => {
             let file = syn::parse_file(&text).map_err(|why| anyhow!("{path} does not parse: {why}"))?;
             let mut found = Vec::new();
@@ -982,8 +1022,14 @@ fn fingerprint_text(path: &str, text: &str, item: Option<&str>) -> Result<Option
         let mut out = String::new();
         found.into_iter().for_each(|tokens| plain_tokens(tokens, &mut out));
         out
+    } else if let Some(lang) = crate::pyjava::lang_of(path) {
+        match crate::pyjava::meaning(lang, text, item) {
+            Some(meaning) => meaning,
+            None if item.is_some() => return Ok(None),
+            None => return Err(anyhow!("{path} could not be parsed")),
+        }
     } else if item.is_some() {
-        return Err(anyhow!("{path}: one item of a file can be linked only in Rust; link the whole file"));
+        return Err(anyhow!("{path}: one item of a file can be linked only in Rust, Python and Java; link the whole file"));
     } else {
         text.to_string()
     };

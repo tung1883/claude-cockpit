@@ -122,14 +122,46 @@ fn module_table(map: &RepoMap, modules: &[&Module]) -> String {
     out.join("\n")
 }
 
+/// Field types that hold many, in Rust, Python and Java.
+const MANY: [&str; 20] = [
+    "Vec<", "HashMap<", "BTreeMap<", "HashSet<", "BTreeSet<", "VecDeque<", "[", "list[", "List[", "dict[", "Dict[", "set[", "Set[", "Sequence[", "List<", "Map<", "Set<",
+    "Collection<", "Iterable<", "[]",
+];
+
+/// `list[X]` as `list<X>`; a Rust array, `[u8; 4]`, or a Java one, `X[]`,
+/// stays as it is.
+fn python_generics(ty: &str) -> String {
+    let mut out = String::new();
+    let mut open = Vec::new();
+    let mut chars = ty.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '[' => {
+                let generic = out.chars().last().is_some_and(|p| p.is_alphanumeric() || p == '_') && chars.peek() != Some(&']');
+                open.push(generic);
+                out.push(if generic { '<' } else { '[' });
+            }
+            ']' => out.push(if open.pop().unwrap_or(false) { '>' } else { ']' }),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// Mermaid writes generics with `~` and cannot nest or list them, so a type
 /// with more than one part is shortened to its outer name.
 fn mermaid_type(ty: &str) -> String {
+    // Python: `X | None` is an X that may be missing; `list[X]` is generic.
+    let ty = match ty.split('|').map(str::trim).filter(|p| *p != "None").collect::<Vec<_>>().as_slice() {
+        [one] if ty.contains('|') => one.to_string(),
+        _ => python_generics(ty),
+    };
     let mut plain = ty.replace('&', "");
     if let Some(rest) = plain.strip_prefix('\'') {
         plain = rest.split_once(' ').map_or(rest, |(_, t)| t).to_string();
     }
-    let name = |s: &str| s.rsplit("::").next().unwrap_or(s).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<String>();
+    // The last part of a path: `a::B`, or `a.B` in Python and Java.
+    let name = |s: &str| s.rsplit("::").next().unwrap_or(s).rsplit('.').next().unwrap_or(s).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<String>();
     let out = match plain.split_once('<') {
         Some((outer, rest)) => {
             let inner = rest.strip_suffix('>').unwrap_or(rest);
@@ -162,7 +194,15 @@ fn classes(types: &[&TypeInfo]) -> String {
         let members: Vec<String> = if t.kind == "enum" {
             t.variants.clone()
         } else {
-            t.fields.iter().map(|f| if f.name.parse::<usize>().is_ok() { format!("+{}", mermaid_type(&f.ty)) } else { format!("+{} {}", mermaid_type(&f.ty), f.name) }).collect()
+            t.fields
+                .iter()
+                .map(|f| match () {
+                    _ if f.name.parse::<usize>().is_ok() => format!("+{}", mermaid_type(&f.ty)),
+                    // A Python field set without saying its type.
+                    _ if f.ty.is_empty() => format!("+{}", f.name),
+                    _ => format!("+{} {}", mermaid_type(&f.ty), f.name),
+                })
+                .collect()
         };
         lines.extend(members.iter().take(MAX_FIELDS).map(|m| format!("        {m}")));
         lines.extend(t.methods.iter().take(MAX_METHODS).map(|m| format!("        +{m}()")));
@@ -173,8 +213,9 @@ fn classes(types: &[&TypeInfo]) -> String {
         for field in &t.fields {
             for (other, other_name) in types.iter().zip(&names) {
                 if other_name != name && field.mentions.iter().any(|m| m == &other.name) {
-                    let many = ["Vec<", "HashMap<", "BTreeMap<", "HashSet<", "BTreeSet<", "VecDeque<", "["].iter().any(|many| field.ty.contains(many));
-                    let count = if many { "\"*\" " } else if field.ty.contains("Option<") { "\"0..1\" " } else { "" };
+                    let many = MANY.iter().any(|many| field.ty.contains(many));
+                    let maybe = ["Option<", "Optional[", "Optional<", "| None", "None |"].iter().any(|m| field.ty.contains(m));
+                    let count = if many { "\"*\" " } else if maybe { "\"0..1\" " } else { "" };
                     arrows.insert(format!("    {name} --> {count}{other_name} : {}", field.name));
                 }
             }
@@ -232,8 +273,18 @@ fn drafts(map: &RepoMap, flows: &[(String, String)]) -> Vec<Draft> {
     let mut index = vec!["- [Packages](packages.md): the areas and how they refer to each other".to_string()];
     index.extend(pages.iter().map(|(area, file)| format!("- [{}]({file})", label(area))));
     let mut limits = "The diagrams are read from the code without running it. In Rust, names brought in by `use x::*`, calls through traits or values and code made by macros are not seen.".to_string();
-    if map.modules.iter().any(|m| m.language != "rust") {
+    let has = |language: &str| map.modules.iter().any(|m| m.language == language);
+    if has("javascript") || has("typescript") {
         limits.push_str(" JavaScript and TypeScript are matched by text, which is rougher.");
+    }
+    if has("python") {
+        limits.push_str(" In Python, a reference is an import; imports made while running, and a class's fields set outside `__init__`, are not seen.");
+    }
+    if has("java") {
+        limits.push_str(" In Java, a reference is a use of a type through the imports and the package; reflection and generated code are not seen.");
+    }
+    if has("python") || has("java") {
+        limits.push_str(" Python and Java tests are left out.");
     }
     if !flows.is_empty() {
         index.push("\n## Processes\n\nWritten or drafted by hand; each page says whether a person has reviewed it.\n".to_string());

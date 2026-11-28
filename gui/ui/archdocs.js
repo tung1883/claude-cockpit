@@ -180,7 +180,7 @@ function classDrawing(types) {
   const links = [];
   for (const t of types) for (const field of t.fields) for (const other of types) {
     if (other !== t && field.mentions.includes(other.name) && !links.some((l) => l.from === t && l.to === other && l.field === field.name)) {
-      links.push({ from: t, to: other, field: field.name, many: /\b(Vec|HashMap|BTreeMap|HashSet|BTreeSet|VecDeque)<|\[/.test(field.ty), maybe: /\bOption</.test(field.ty) });
+      links.push({ from: t, to: other, field: field.name, many: /\b(Vec|HashMap|BTreeMap|HashSet|BTreeSet|VecDeque|List|Map|Set|Collection|Iterable)<|\b(list|List|dict|Dict|set|Set|Sequence)\[|\[\]|^\[/.test(field.ty), maybe: /\bOption(al)?[<[]|\|\s*None|None\s*\|/.test(field.ty) });
     }
   }
   // A type sits one column right of whatever holds it.
@@ -196,7 +196,7 @@ function classDrawing(types) {
   used.forEach((column, c) => {
     let y = 12;
     for (const t of column) {
-      const all = t.kind === 'enum' ? t.variants : t.fields.map((f) => (/^\d+$/.test(f.name) ? f.ty : `${f.name}: ${f.ty}`));
+      const all = t.kind === 'enum' ? t.variants : t.fields.map((f) => (/^\d+$/.test(f.name) ? f.ty : f.ty ? `${f.name}: ${f.ty}` : f.name));
       const members = all.length > 8 ? [...all.slice(0, 8), `+ ${all.length - 8} more`] : all;
       const methods = t.methods.slice(0, 5).map((m) => `${m}()`).concat(t.methods.length > 5 ? [`+ ${t.methods.length - 5} more`] : []);
       const tall = 34 + (members.length ? members.length * 15 + 8 : 0) + (methods.length ? methods.length * 15 + 8 : 0);

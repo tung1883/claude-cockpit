@@ -93,7 +93,7 @@ fn damaged_stray_and_meanwhile_changed_pages_are_left_alone() {
 
 #[test]
 fn types_are_written_the_way_mermaid_takes_them() {
-    for (rust, mermaid) in [("u8", "u8"), ("Vec<Node>", "Vec~Node~"), ("Option<Vec<Node>>", "Option"), ("std::collections::HashMap<String, u8>", "HashMap"), ("&'a str", "str"), ("&'static str", "str"), ("(u8, u8)", "u8u8"), ("[u8; 4]", "u84"), ("()", "value"), ("std::path::PathBuf", "PathBuf")] {
+    for (rust, mermaid) in [("u8", "u8"), ("Vec<Node>", "Vec~Node~"), ("Option<Vec<Node>>", "Option"), ("std::collections::HashMap<String, u8>", "HashMap"), ("&'a str", "str"), ("&'static str", "str"), ("(u8, u8)", "u8u8"), ("[u8; 4]", "u84"), ("()", "value"), ("std::path::PathBuf", "PathBuf"), ("list[Item]", "list~Item~"), ("Item | None", "Item"), ("dict[str, int]", "dict"), ("Optional[Item]", "Optional~Item~"), ("List<Item>", "List~Item~"), ("Item[]", "Item"), ("cabc.Mapping[str, t.Any]", "Mapping"), ("t.Optional[Item]", "Optional~Item~"), ("java.util.List<Item>", "List~Item~")] {
         assert_eq!(mermaid_type(rust), mermaid, "{rust}");
     }
     assert_eq!((slug("Sessions and transcripts"), slug("(top)"), slug("***")), ("sessions-and-transcripts".to_string(), "top".to_string(), "area".to_string()));

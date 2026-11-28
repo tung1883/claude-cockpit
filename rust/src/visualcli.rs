@@ -15,8 +15,17 @@ fn here() -> Result<PathBuf> {
 /// Whether something was found that needs a person.
 pub type Attention = bool;
 
-pub fn map() -> Result<Attention> {
+pub fn map(args: &[String]) -> Result<Attention> {
     let map = repomap::scan(&here()?)?;
+    match args.first().map(String::as_str) {
+        None => {}
+        // All of it, for scripts.
+        Some("--json") => {
+            println!("{}", serde_json::to_string_pretty(&map)?);
+            return Ok(false);
+        }
+        Some(other) => bail!("`cpit map` takes `--json`, not `{other}`"),
+    }
     let references: usize = map.modules.iter().map(|m| m.uses.len()).sum();
     println!("{} modules, {references} references between them", map.modules.len());
     for area in &map.areas {

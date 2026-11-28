@@ -21,6 +21,7 @@ pub mod osc7501;
 pub mod layout;
 pub mod panels;
 pub mod paths;
+pub mod pyjava;
 pub mod open;
 pub mod pane_picker;
 pub mod picker;
@@ -54,7 +55,7 @@ use std::path::PathBuf;
 
 fn usage() {
     println!(
-        "{}\n\n{}\n  {}            Open the interactive cockpit (master command)\n  {}                     Short alias for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n  map                           The repository's modules and loops\n  docs [check|write]            Architecture pages in docs/architecture\n  rules [check|run <id>]        Rules about behaviour, and their tests\n",
+        "{}\n\n{}\n  {}            Open the interactive cockpit (master command)\n  {}                     Short alias for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n  map [--json]                  The repository's modules and loops\n  docs [check|write]            Architecture pages in docs/architecture\n  rules [check|run <id>]        Rules about behaviour, and their tests\n",
         ui::banner(),
         ui::color::bold("Usage"),
         ui::color::orange("claude-cockpit"),
@@ -1310,7 +1311,7 @@ pub fn run() -> Result<()> {
             usage();
             Ok(())
         }
-        Some("map") => visualcli::map().map(|_| ()),
+        Some("map") => visualcli::map(&args[1..]).map(|_| ()),
         Some("docs") | Some("rules") => {
             let found = if command == Some("docs") { visualcli::docs(&args[1..]) } else { visualcli::rules(&args[1..]) };
             // 1 means something needs a person, 2 that it could not be told.
