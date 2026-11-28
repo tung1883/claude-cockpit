@@ -216,7 +216,7 @@ fn class_blocks(modules: &[&Module]) -> (Vec<Block>, Vec<Diagram>) {
     (blocks, diagrams)
 }
 
-fn drafts(map: &RepoMap) -> Vec<Draft> {
+fn drafts(map: &RepoMap, flows: &[(String, String)]) -> Vec<Draft> {
     let mut slugs: BTreeSet<String> = ["readme", "packages"].iter().map(|s| s.to_string()).collect();
     let pages: Vec<(String, String)> = map
         .areas
@@ -234,6 +234,10 @@ fn drafts(map: &RepoMap) -> Vec<Draft> {
     let mut limits = "The diagrams are read from the code without running it. In Rust, names brought in by `use x::*`, calls through traits or values and code made by macros are not seen.".to_string();
     if map.modules.iter().any(|m| m.language != "rust") {
         limits.push_str(" JavaScript and TypeScript are matched by text, which is rougher.");
+    }
+    if !flows.is_empty() {
+        index.push("\n## Processes\n\nWritten or drafted by hand; each page says whether a person has reviewed it.\n".to_string());
+        index.extend(flows.iter().map(|(name, title)| format!("- [{}](flows/{name}.md)", label(title))));
     }
     index.push(String::new());
     index.push(limits);
@@ -345,7 +349,7 @@ fn folder_of(root: &Path) -> Result<std::path::PathBuf> {
 pub fn plan(root: &Path, map: &RepoMap) -> Result<Vec<Page>> {
     let folder = folder_of(root)?;
     let mut pages = Vec::new();
-    let drafted = drafts(map);
+    let drafted = drafts(map, &crate::flows::titles(root));
     for draft in &drafted {
         let path = format!("{FOLDER}/{}", draft.file);
         let file = folder.join(&draft.file);

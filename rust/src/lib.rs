@@ -11,6 +11,7 @@ pub mod gitview;
 pub mod manage;
 pub mod prompttree;
 pub mod editor;
+pub mod flows;
 pub mod input;
 pub mod inspect;
 pub mod launch;

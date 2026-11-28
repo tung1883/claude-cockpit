@@ -2,7 +2,7 @@
 //! terminal, for the folder it is run in. `check` forms exit with 1 when
 //! something needs attention, so they can guard a merge.
 
-use crate::{archdocs, repomap, rules, ui};
+use crate::{archdocs, flows, repomap, rules, ui};
 use anyhow::{bail, Result};
 use std::io::Write;
 use std::path::PathBuf;
@@ -56,11 +56,29 @@ pub fn docs(args: &[String]) -> Result<Attention> {
             }
         }
     }
+    // Process pages are written by people: they are only checked. A draft is
+    // not out of date, so it does not fail the check.
+    let mut stale_flows = false;
+    for flow in flows::list(&root)? {
+        let status = match flow.status {
+            flows::Status::Draft => "draft, not reviewed",
+            flows::Status::Reviewed => "reviewed, code unchanged",
+            flows::Status::CodeChanged => "needs review: code changed",
+            flows::Status::DiagramChanged => "needs review: diagram edited",
+            flows::Status::Broken => "broken",
+        };
+        println!("{:<48} {status}", flow.path);
+        if !matches!(flow.status, flows::Status::Draft | flows::Status::Reviewed) {
+            stale_flows = true;
+            flow.why.iter().for_each(|why| println!("    {why}"));
+        }
+    }
+    attention |= stale_flows;
     if write {
         let written = archdocs::write(&root, &pages)?;
         println!("\nWrote {} page(s).", written.len());
         // Orphans and damaged pages are left for a person.
-        attention = pages.iter().any(|p| matches!(p.status, archdocs::Status::Orphan | archdocs::Status::Broken));
+        attention = stale_flows || pages.iter().any(|p| matches!(p.status, archdocs::Status::Orphan | archdocs::Status::Broken));
     }
     Ok(attention)
 }

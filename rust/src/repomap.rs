@@ -926,6 +926,35 @@ pub fn fingerprint(root: &Path, path: &str, item: Option<&str>) -> Result<Option
     fingerprint_text(path, &text, item)
 }
 
+/// The most lines of an excerpt.
+const EXCERPT_LINES: usize = 60;
+
+/// Where a link points, to be shown: its first line's number and its text. For
+/// a whole file, the start of it.
+pub fn excerpt(root: &Path, path: &str, item: Option<&str>) -> Result<Option<(usize, String)>> {
+    if !root.join(path).exists() {
+        return Ok(None);
+    }
+    let text = read_source(root, path).map_err(|why| anyhow!("{path}: {why}"))?;
+    let lines: Vec<&str> = text.lines().collect();
+    let (first, last) = match item {
+        None => (1, lines.len()),
+        Some(item) => {
+            let file = syn::parse_file(&text).map_err(|why| anyhow!("{path} does not parse: {why}"))?;
+            let mut found = Vec::new();
+            let (of, name) = item.rsplit_once("::").map_or((None, item), |(of, name)| (Some(of), name));
+            named_items(&file.items, of, name, &mut found);
+            let Some(tokens) = found.into_iter().next() else { return Ok(None) };
+            let all: Vec<TokenTree> = tokens.into_iter().collect();
+            let (Some(a), Some(b)) = (all.first(), all.last()) else { return Ok(None) };
+            (a.span().start().line, b.span().end().line)
+        }
+    };
+    let shown: Vec<&str> = lines.iter().skip(first.saturating_sub(1)).take((last + 1).saturating_sub(first).min(EXCERPT_LINES)).copied().collect();
+    let more = if last + 1 > first + EXCERPT_LINES { "\n…" } else { "" };
+    Ok(Some((first.max(1), format!("{}{more}", shown.join("\n")))))
+}
+
 /// The same for a file as it was in `commit`.
 pub fn fingerprint_at(root: &Path, commit: &str, path: &str, item: Option<&str>) -> Result<Option<String>> {
     match crate::gitview::stdout(root, &["show", "--no-textconv", &format!("{commit}:{path}")]) {

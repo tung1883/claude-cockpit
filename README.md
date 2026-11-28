@@ -223,6 +223,20 @@ cpit rules run <id>      run a rule's test
 A flag does not mean a rule is broken, and a passing test shows only what the
 command checks.
 
+**Processes.** Pages in `docs/architecture/flows/` hold Mermaid state or
+sequence diagrams that you write, or ask an agent to draft. A comment above a
+step links the code that does it:
+
+```
+%% code: rust/src/handoff.rs#copy_between
+checking --> refused : target already has it
+```
+
+A page is a draft until a person marks it reviewed, which only the desktop
+app's Processes screen does. `cpit docs check` then reports it when the linked
+code or the diagram changes, and when a link leads nowhere. Nothing checks that
+a diagram is right, and steps without a link are not watched.
+
 ## Panes: opening (cpit)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.
