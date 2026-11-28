@@ -143,6 +143,16 @@ pub fn flows_save(dir: String, name: String, body: String, version: String) -> A
 }
 
 #[tauri::command(async)]
+pub fn flows_layout(dir: String, name: String, diagram: usize, positions: Option<flows::Positions>) -> Answer<()> {
+    text(flows::save_layout(&root(&dir)?, &name, diagram, positions))
+}
+
+#[tauri::command(async)]
+pub fn map_order(dir: String, order: Vec<String>) -> Answer<()> {
+    text(repomap::save_order(&root(&dir)?, &order))
+}
+
+#[tauri::command(async)]
 pub fn flows_review(dir: String, name: String, diagram_hash: String, seen: BTreeMap<String, Option<String>>) -> Answer<()> {
     text(flows::mark_reviewed(&root(&dir)?, &name, &diagram_hash, &seen))
 }

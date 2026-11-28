@@ -1,6 +1,27 @@
 use super::*;
 
 /// A throwaway git repository holding `files`.
+#[test]
+fn areas_are_shown_in_the_order_kept_for_them() {
+    let root = repo("order", &[("a/x.rs", ""), ("b/y.rs", ""), ("c/z.js", "x\n"), ("Cargo.toml", "[package]\nname = \"k\"\n"), ("src/lib.rs", "")]);
+    let before = scan(&root).unwrap().areas;
+    save_order(&root, &["c".to_string(), "gone".to_string()]).unwrap();
+    let map = scan(&root).unwrap();
+    assert_eq!(map.areas.first().map(String::as_str), Some("c"));
+    assert!(map.areas_ordered && !map.areas_chosen);
+    // Areas named in the file keep their names and paths.
+    std::fs::write(root.join(AREAS_FILE), "{\"areas\":[{\"name\":\"Web\",\"paths\":[\"c/\"]}],\"order\":[\"(top)\"]}").unwrap();
+    save_order(&root, &["Web".to_string()]).unwrap();
+    let text = std::fs::read_to_string(root.join(AREAS_FILE)).unwrap();
+    assert!(text.contains("\"paths\"") && scan(&root).unwrap().areas[0] == "Web");
+    save_order(&root, &[]).unwrap();
+    assert!(!scan(&root).unwrap().areas_ordered);
+    std::fs::write(root.join(AREAS_FILE), "{ broken").unwrap();
+    assert!(save_order(&root, &["c".to_string()]).is_err());
+    let _ = before;
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 pub(crate) fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("cockpit-map-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

@@ -211,6 +211,7 @@ cpit rules run <id>      run a rule's test
   Rust, Python and Java are parsed, and their tests left out; JavaScript is
   matched by text. To group modules your way, add
   `.cockpit/map.json`: `{"areas":[{"name":"…","paths":["src/x/","src/y.rs"]}]}`.
+  Dragging areas in the desktop app keeps their order there too, as `"order"`.
 - **Docs.** A package diagram and each area's modules and public types, as
   Markdown with Mermaid. Only the text between `cockpit:begin` and
   `cockpit:end` is replaced.

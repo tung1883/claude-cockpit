@@ -76,6 +76,8 @@ pub struct RepoMap {
     pub areas: Vec<String>,
     /// True when the areas come from the repository's own file.
     pub areas_chosen: bool,
+    /// True when that file says what order to show them in.
+    pub areas_ordered: bool,
     /// Files that could not be read or parsed, with why.
     pub skipped: Vec<String>,
 }
@@ -84,6 +86,9 @@ pub struct RepoMap {
 struct AreasFile {
     #[serde(default)]
     areas: Vec<Area>,
+    /// Area names in the order to show them; others follow.
+    #[serde(default)]
+    order: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -822,8 +827,48 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
             areas.push(name);
         }
     }
+    let order = chosen.as_ref().map(|f| f.order.clone()).unwrap_or_default();
+    areas.sort_by_key(|a| order.iter().position(|o| o == a).unwrap_or(usize::MAX));
     let loops = loops(&modules);
-    Ok(RepoMap { root: root.display().to_string(), modules, loops, areas, areas_chosen: chosen.is_some(), skipped })
+    let areas_chosen = chosen.as_ref().is_some_and(|f| !f.areas.is_empty());
+    Ok(RepoMap { root: root.display().to_string(), modules, loops, areas, areas_chosen, areas_ordered: !order.is_empty(), skipped })
+}
+
+/// Keeps the order to show areas in, in the repository's `.cockpit/map.json`;
+/// an empty one forgets it. The rest of the file stays as it is.
+pub fn save_order(root: &Path, order: &[String]) -> Result<()> {
+    if order.len() > 500 || order.iter().any(|a| a.is_empty() || a.len() > 200 || a.chars().any(char::is_control)) {
+        return Err(anyhow!("that is not an order of areas cpit can keep"));
+    }
+    let dir = root.join(".cockpit");
+    if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
+        return Err(anyhow!("{} is not a plain folder", dir.display()));
+    }
+    let path = root.join(AREAS_FILE);
+    let mut file = match std::fs::symlink_metadata(&path) {
+        Ok(meta) if !meta.is_file() => return Err(anyhow!("{AREAS_FILE} is not a plain file")),
+        Ok(_) => {
+            let text = read_source(root, AREAS_FILE).map_err(|why| anyhow!("{AREAS_FILE}: {why}"))?;
+            match serde_json::from_str::<serde_json::Value>(&text) {
+                Ok(serde_json::Value::Object(map)) => map,
+                _ => return Err(anyhow!("{AREAS_FILE} is not valid, so it is left as it is")),
+            }
+        }
+        Err(_) => serde_json::Map::new(),
+    };
+    if order.is_empty() {
+        file.remove("order");
+    } else {
+        file.insert("order".to_string(), serde_json::json!(order));
+    }
+    std::fs::create_dir_all(&dir)?;
+    let partial = dir.join(format!(".map-{}.partial", uuid::Uuid::new_v4().simple()));
+    std::fs::write(&partial, serde_json::to_string_pretty(&file)? + "\n")?;
+    if let Err(e) = std::fs::rename(&partial, &path) {
+        let _ = std::fs::remove_file(&partial);
+        return Err(e.into());
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- changes

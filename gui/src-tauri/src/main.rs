@@ -303,7 +303,8 @@ fn main() {
             editing::sync_items, editing::sync_accounts,
             visual::map_scan, visual::map_changes, visual::docs_plan, visual::docs_write, visual::rules_report, visual::rules_put, visual::rules_delete,
             visual::rules_review, visual::rules_approve, visual::rules_run, visual::rules_running, visual::rules_cancel,
-            visual::flows_list, visual::flows_create, visual::flows_save, visual::flows_review
+            visual::flows_list, visual::flows_create, visual::flows_save, visual::flows_review, visual::flows_layout, visual::map_order,
+            visual::models_tools, visual::models_install, visual::models_check, visual::models_running, visual::models_cancel
         ])
         .build(tauri::generate_context!())
         .expect("could not start the window")
