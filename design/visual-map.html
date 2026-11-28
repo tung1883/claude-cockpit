@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit: visualisation mockups</title>
+<style>
+:root{--ink:#1d2333;--dim:#667090;--violet:#6D5EF5;--violet2:#8B7BFF;--amber:#E8860C;--green:#149E6E;--red:#E5484D;--blue:#2F9BE8;--term:#10151f;--bar:#151b27;--ui:-apple-system,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Code","JetBrains Mono",Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:500 13px/1.45 var(--ui);color:#e6eaf6;background:radial-gradient(1200px 700px at 12% -5%,#2a3768 0,#131a33 45%,#0a0e1c 100%) fixed;display:flex;flex-direction:column;padding:12px;gap:10px;min-width:1000px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{display:flex;align-items:center;gap:12px;flex:none}
+header h1{font-size:15px;font-weight:800}
+.tabs,.seg{display:flex;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14)}
+.tabs button,.seg button{padding:6px 14px;border-radius:10px;font-weight:700;white-space:nowrap}
+.tabs button.on,.seg button.on{background:var(--violet);color:#fff}
+.src{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tag{font-size:11px;font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap}
+.tag.code{background:rgba(47,203,142,.2);color:#67e6b4}
+.tag.draft{background:rgba(255,180,84,.2);color:#ffc57a}
+.tag.sample{background:rgba(255,107,107,.2);color:#ffa7a7}
+main{flex:1;min-height:0;display:none;grid-template-columns:minmax(0,1fr) 340px;gap:10px}
+main.on{display:grid}
+.win{border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:0;border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 30px rgba(5,8,25,.42);background:var(--term)}
+.win.light{background:#f4f3fb;color:var(--ink)}
+.head{display:flex;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid rgba(127,137,170,.22);flex:none;flex-wrap:wrap}
+.head b{font-weight:800;font-size:13.5px}
+.head small{color:#8a96b2}
+.light .head small{color:var(--dim)}
+.body{flex:1;min-height:0;overflow:auto;position:relative}
+.note{padding:7px 13px;font-size:11.5px;color:#9aa6c0;background:var(--bar);border-top:1px solid #232b3a;flex:none}
+.note i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 12px;background:var(--c)}
+.note i:first-child{margin-left:0}
+
+/* map */
+#map-area{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 26px;padding:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:22px}
+.area{border:1px solid #2a3448;border-radius:14px;padding:8px;background:#141b29b0}
+.area h3{font-size:11px;font-weight:800;color:#9aa6c0;padding:0 3px 6px;display:flex;justify-content:space-between}
+.mods{display:flex;flex-wrap:wrap;gap:5px}
+.mod{position:relative;z-index:2;border:1px solid #35405a;background:#1b2334;border-radius:9px;padding:4px 8px 6px;font:600 11px var(--mono);color:#d8e0f0;text-align:left;min-width:62px;transition:opacity .15s}
+.mod:hover{border-color:#7d8cb5}
+.mod .size{display:block;height:3px;border-radius:2px;background:#56648a;margin-top:3px;width:var(--w)}
+.mod.sel{box-shadow:0 0 0 2.5px #fff;background:#2c2f63;z-index:3}
+.mod.out{border-color:var(--violet2);background:#262a58}
+.mod.in{border-color:#ffb454;background:#3a2f22}
+.mod.both{border-color:#ffb454;background:linear-gradient(100deg,#262a58 50%,#3a2f22 50%)}
+.mod.faded{opacity:.27}
+.mod.chg{background:color-mix(in srgb,#2FCB8E var(--heat),#1b2334);border-color:#2f8f6c}
+.mod.reach{border-color:#5aa9e6;border-style:dashed}
+.mod.loop{border-color:#ff7b7b;background:#3a2027}
+.mod.loop2{border-color:#ffb454;background:#3a2f22}
+.dots{position:absolute;top:-6px;right:-4px;display:flex;gap:2px}
+.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--term);background:var(--c)}
+.mod.clash{box-shadow:0 0 0 2px #ff6b6b}
+#wires{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+#wires path{fill:none;stroke-width:1.4;opacity:.75}
+
+/* side panel */
+.side{padding:13px 15px;display:flex;flex-direction:column;gap:11px;overflow:auto;flex:1}
+.side h2{font:800 16px var(--ui);overflow-wrap:anywhere}
+.side h4{font-size:11px;font-weight:800;color:var(--dim);margin-top:3px}
+.side p{font-size:12.5px}
+.muted{color:var(--dim);font-size:11.5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips button{font:600 11px var(--mono);padding:2px 8px;border-radius:7px;background:rgba(127,137,170,.18)}
+.chips button:hover{background:rgba(109,94,245,.25)}
+.chips button em{font-style:normal;opacity:.55;margin-left:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stats div{background:#fff;border-radius:11px;padding:7px 9px;border:1px solid #e1e0ee}
+.stats b{display:block;font-size:16px}
+.stats span{font-size:10.5px;color:var(--dim)}
+.callout{border-radius:11px;padding:9px 11px;font-size:12px;background:rgba(255,180,84,.18);border:1px solid rgba(214,140,40,.45)}
+.callout.red{background:rgba(229,72,77,.12);border-color:rgba(229,72,77,.45)}
+.line{display:flex;gap:8px;align-items:center;font-size:12.5px}
+.line .who{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+pre{font:500 10.5px/1.65 var(--mono);background:#10151f;color:#cfd8ec;border-radius:10px;padding:8px 10px;overflow:auto;flex:none;white-space:pre-wrap;overflow-wrap:anywhere}
+pre .hit{display:block;background:#6d5ef540;margin:0 -10px;padding:0 10px}
+.go{background:var(--violet);color:#fff;border-radius:11px;padding:7px 13px;font-weight:700}
+.ghost{background:rgba(127,137,170,.2);border-radius:11px;padding:7px 13px;font-weight:700}
+.acts{display:flex;gap:7px;flex-wrap:wrap}
+
+/* states */
+.diagram{display:block;margin:6px auto}
+.diagram .st rect{fill:#1b2334;stroke:#3a4666;stroke-width:1.3}
+.diagram .st text{fill:#e2e8f8;font:700 12px var(--ui)}
+.diagram .st text.sub{fill:#8a96b2;font:500 10px var(--mono)}
+.diagram .st.end rect{stroke:#2fcb8e}
+.diagram .st.bad rect{stroke:#ff6b6b;stroke-dasharray:5 4}
+.diagram .tr{cursor:pointer}
+.diagram .tr path.line1{fill:none;stroke:#6b7896;stroke-width:1.8}
+.diagram .tr path.hit{fill:none;stroke:transparent;stroke-width:14}
+.diagram .tr rect{fill:#10151f;stroke:#2c3750}
+.diagram .tr text{fill:#b9c4de;font:600 10.5px var(--ui)}
+.diagram .tr:hover path.line1,.diagram .tr.sel path.line1{stroke:var(--violet2);stroke-width:2.8}
+.diagram .tr.sel rect{stroke:var(--violet2)}
+.diagram .tr.unsure path.line1{stroke-dasharray:6 5}
+.diagram .tr.stale path.line1{stroke:#ffb454}
+.diagram .tr.stale rect{stroke:#ffb454}
+.diagram .onpath rect{stroke:#ff6b6b!important;stroke-width:2.2;fill:#33202a}
+.diagram .tr.onpath path.line1{stroke:#ff6b6b;stroke-width:3}
+.diagram .step{fill:#ff6b6b}
+.diagram .stepn{fill:#fff;font:800 10.5px var(--ui)}
+.rules{display:flex;flex-direction:column;gap:6px;padding:10px 12px;flex:none}
+.rule{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 11px;border-radius:12px;background:#1a2132;border:1px solid #2c3750}
+.rule.sel{border-color:var(--violet2);background:#232852}
+.rule b{flex:1;font-weight:700}
+.res{font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:8px}
+.res.ok{background:rgba(47,203,142,.2);color:#67e6b4}
+.res.no{background:rgba(255,107,107,.22);color:#ffa7a7}
+ol.path{padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+ol.path li{display:flex;gap:8px}
+ol.path li i{font:800 10.5px var(--ui);font-style:normal;background:var(--red);color:#fff;border-radius:50%;width:18px;height:18px;display:grid;place-items:center;flex:none}
+@media (max-width:1300px){#map-area{grid-template-columns:repeat(3,minmax(0,1fr))}main{grid-template-columns:minmax(0,1fr) 300px}}
+.uml text{font:600 11px var(--mono);fill:#d8e0f0}
+.uml .title{font:800 12px var(--ui);fill:#fff}
+.uml .stereo{font:500 9.5px var(--ui);fill:#9aa6c0}
+.uml .box{fill:#1b2334;stroke:#3d496a;stroke-width:1.2}
+.uml .cap{fill:#252e45}
+.uml .edge{fill:none;stroke:#6b7896;stroke-width:1.4}
+.uml .dash{stroke-dasharray:5 4}
+.uml .lbl{font:500 10px var(--mono);fill:#aab5d1}
+.uml .lblbg{fill:#10151f}
+.uml .node{cursor:pointer}
+.uml .node:hover .box{stroke:#8b7bff}
+.uml .sel .box{stroke:#fff;stroke-width:2.2}
+.uml .hot .edge{stroke:#8b7bff;stroke-width:2.4}
+.uml .dim{opacity:.18}
+.uml .life{stroke:#34405c;stroke-dasharray:3 4}
+.uml .frame{fill:none;stroke:#7a6322;stroke-width:1.2}
+.uml .framecap{fill:#3a3018}
+.uml .actor{fill:none;stroke:#d8e0f0;stroke-width:1.6}
+.bar{display:flex;gap:10px;align-items:center;padding:8px 13px;border-bottom:1px solid #232b3a;flex:none;flex-wrap:wrap;font-size:12px;color:#9aa6c0}
+.bar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+
+/* docs */
+#tab-docs.on{grid-template-columns:230px minmax(0,1fr) 300px}
+.tree{padding:8px;display:flex;flex-direction:column;gap:2px}
+.tree button{text-align:left;padding:6px 9px;border-radius:9px;font:600 12px var(--mono);display:flex;justify-content:space-between;gap:8px}
+.tree button.sel{background:rgba(109,94,245,.22)}
+.tree button:disabled{opacity:.4;cursor:default}
+.tree button em{font-style:normal;font:800 9.5px var(--ui);color:#a65f05}
+.paper{background:#fff;color:#1f2328;padding:22px 30px 40px;min-height:100%;font:400 13.5px/1.6 var(--ui)}
+.paper h1{font-size:23px;border-bottom:1px solid #d1d9e0;padding-bottom:6px;margin-bottom:12px}
+.paper h2{font-size:17px;border-bottom:1px solid #d1d9e0;padding-bottom:4px;margin:20px 0 9px}
+.paper p,.paper ul{margin-bottom:9px}
+.paper ul{padding-left:20px}
+.paper code{font:500 12px var(--mono);background:#eff1f3;border-radius:5px;padding:1px 5px}
+.paper .diag{background:#10151f;border-radius:10px;overflow:auto;padding:6px;margin:6px 0 12px}
+.paper .diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.uml ellipse+text{font:600 11.5px var(--ui)}
+.paper .block{border-left:3px solid #d1d9e0;padding-left:12px;margin:8px 0}
+.paper .block.gen{border-color:#2fcb8e}
+.paper .block.draft{border-color:#e8a33c}
+.paper .who{font:800 10px var(--ui);letter-spacing:0;color:#667090;margin-bottom:4px}
+.md{font:500 11.5px/1.7 var(--mono);color:#cfd8ec;padding:14px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.md .mark{color:#67e6b4}
+
+/* state XML */
+#tab-xml.on{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.xml{font:500 11.5px/1.75 var(--mono);color:#cfd8ec;padding:10px 0;white-space:pre}
+.xml div{padding:0 16px;min-height:20px}
+.xml div.link{cursor:pointer}
+.xml div.link:hover{background:#ffffff0d}
+.xml div.sel{background:#6d5ef54d}
+.xml .tg{color:#8fb7ff}
+.xml .at{color:#ffc57a}
+.xml .st2{color:#7ee0a0}
+.xml .cm{color:#7d89a6}
+.uml .compound{fill:#6d5ef512;stroke:#6d5ef5;stroke-width:1.3;stroke-dasharray:none}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Cockpit</h1>
+  <nav class="tabs" id="tabs"><button data-tab="map">Repo map</button><button data-tab="uml">UML</button><button data-tab="docs">Docs</button><button data-tab="states">State diagram</button><button data-tab="xml">State XML</button><button data-tab="rules">Checked rules</button></nav>
+  <div class="src" id="sources"></div>
+</header>
+
+<main id="tab-map">
+  <section class="win">
+    <div class="head"><b>claude-cockpit</b><small id="map-sub"></small><span style="margin-left:auto"></span><div class="seg" id="lens"></div></div>
+    <div class="body" id="map-scroll"><div id="map-area"><svg id="wires"></svg></div></div>
+    <div class="note" id="map-note"></div>
+  </section>
+  <aside class="win light"><div class="head"><b id="map-side-title">This repo</b></div><div class="side" id="map-side"></div></aside>
+</main>
+
+<main id="tab-uml">
+  <section class="win">
+    <div class="head"><b id="uml-title">UML</b><span style="margin-left:auto"></span><div class="seg" id="uml-kinds"></div></div>
+    <div class="bar" id="uml-bar"></div>
+    <div class="body" id="uml-canvas"></div>
+  </section>
+  <aside class="win light"><div class="head"><b>Details</b></div><div class="side" id="uml-side"></div></aside>
+</main>
+
+<main id="tab-docs">
+  <section class="win"><div class="head"><b>docs/architecture</b></div><div class="body"><div class="tree" id="doc-tree"></div></div></section>
+  <section class="win"><div class="head"><b>Page</b><span style="margin-left:auto"></span><div class="seg" id="doc-view"></div></div><div class="body" id="doc-body"></div></section>
+  <aside class="win light"><div class="head"><b>Documentation</b></div><div class="side" id="doc-side"></div></aside>
+</main>
+
+<main id="tab-xml">
+  <section class="win">
+    <div class="head"><b>Handoff</b><small>with the two copy steps nested in “copying”</small></div>
+    <div class="body" id="xml-canvas"></div>
+    <div class="note" id="xml-note"></div>
+  </section>
+  <section class="win">
+    <div class="head"><b>handoff.scxml</b><span style="margin-left:auto"></span><div class="seg" id="xml-format"></div></div>
+    <div class="body" id="xml-body"></div>
+    <div class="note">Click a transition in either place. SCXML keeps no positions: this layout was set by hand.</div>
+  </section>
+</main>
+
+<main id="tab-states">
+  <section class="win">
+    <div class="head"><b>Handoff</b><small>one session moving from account A to account B</small><span style="margin-left:auto"></span><button class="ghost" id="stale-btn">Show: code changed since</button></div>
+    <div class="body" id="states-canvas"></div>
+    <div class="note">Solid line: Claude pointed to the code for it. Dashed: not tied to a line of code. Click a line to see the code.</div>
+  </section>
+  <aside class="win light"><div class="head"><b>Transition</b></div><div class="side" id="states-side"></div></aside>
+</main>
+
+<main id="tab-rules">
+  <section class="win">
+    <div class="head"><b>Rules for handoff</b><small>written in words, agreed by you, then checked against the model</small></div>
+    <div class="rules" id="rule-list"></div>
+    <div class="body" id="rules-canvas"></div>
+    <div class="note">A rule that holds means: it held in every state of the model. It says nothing about what the model leaves out.</div>
+  </section>
+  <aside class="win light"><div class="head"><b id="rule-title">Rule</b></div><div class="side" id="rules-side"></div></aside>
+</main>
+
+<script>
+'use strict';
+const DATA = {"modules": [{"id": "backend:data", "name": "data", "path": "gui/src-tauri/src/data.rs", "part": "backend", "lines": 340, "uses": {"dirpick": 4, "launch": 3, "profiles": 6, "quota": 6, "session": 14, "sessions": 9, "worktree": 6, "agent": 5, "sidebar": 2, "workspace": 6, "layout": 1, "handoff": 1}, "changed": [340, 0], "commits": 1}, {"id": "backend:editing", "name": "editing", "path": "gui/src-tauri/src/editing.rs", "part": "backend", "lines": 167, "uses": {"session": 2, "sync": 5, "agent": 3, "transcript": 1, "profiles": 1}, "changed": [167, 0], "commits": 1}, {"id": "backend:host", "name": "host", "path": "gui/src-tauri/src/host.rs", "part": "backend", "lines": 655, "uses": {"agent_data": 2, "conpty": 2, "handoff": 2, "launch": 3, "notify": 8, "osc7501": 4, "panels": 5, "quota": 4, "sessions": 2, "settings": 6, "worktree": 8, "agent": 5, "sidebar": 2, "workspace": 9, "profiles": 1}, "changed": [655, 0], "commits": 1}, {"id": "backend:main", "name": "main", "path": "gui/src-tauri/src/main.rs", "part": "backend", "lines": 312, "uses": {"manage": 9, "profiles": 1, "settings": 3, "prompttree": 2, "branch": 4, "gitview": 5, "workspace": 2, "statusline": 1, "backend:data": 25, "backend:host": 3, "backend:editing": 15}, "changed": [312, 0], "commits": 3}, {"id": "page:app", "name": "app.js", "path": "gui/ui/app.js", "part": "page", "lines": 996, "uses": {"page:branches": 4, "page:editor": 2, "page:manage": 7, "page:tree": 4, "backend:main": 25}, "changed": [996, 0], "commits": 3}, {"id": "page:branches", "name": "branches.js", "path": "gui/ui/branches.js", "part": "page", "lines": 285, "uses": {"page:app": 31, "page:tree": 1, "backend:main": 4}, "changed": [285, 0], "commits": 1}, {"id": "page:editor", "name": "editor.js", "path": "gui/ui/editor.js", "part": "page", "lines": 342, "uses": {"page:app": 58, "page:tree": 4, "backend:editing": 15}, "changed": [342, 0], "commits": 2}, {"id": "page:manage", "name": "manage.js", "path": "gui/ui/manage.js", "part": "page", "lines": 259, "uses": {"page:app": 55, "page:branches": 5, "page:editor": 2, "page:tree": 1, "backend:main": 10}, "changed": [259, 0], "commits": 2}, {"id": "page:tree", "name": "tree.js", "path": "gui/ui/tree.js", "part": "page", "lines": 385, "uses": {"page:app": 25, "backend:main": 4}, "changed": [385, 0], "commits": 2}, {"id": "account_settings", "name": "account_settings", "path": "rust/src/account_settings.rs", "part": "core", "lines": 870, "uses": {"layout": 3, "paths": 2, "ui": 41, "input": 3, "profiles": 1, "settings_docs": 4, "pins": 1, "editor": 1}, "changed": null, "commits": 1}, {"id": "agent", "name": "agent", "path": "rust/src/agent.rs", "part": "core", "lines": 134, "uses": {"profiles": 2, "paths": 1, "session": 1}, "changed": [134, 0], "commits": 2}, {"id": "agent_data", "name": "agent_data", "path": "rust/src/agent_data.rs", "part": "core", "lines": 289, "uses": {"agent": 1, "quota": 1, "session": 1, "sessions": 3}, "changed": [289, 0], "commits": 1}, {"id": "branch", "name": "branch", "path": "rust/src/branch.rs", "part": "core", "lines": 515, "uses": {"agent": 3, "prompttree": 1, "agent_data": 1, "session": 1, "sessiondata": 2, "layout": 1}, "changed": [515, 0], "commits": 4}, {"id": "clipboard", "name": "clipboard", "path": "rust/src/clipboard.rs", "part": "core", "lines": 96, "uses": {}, "changed": null, "commits": 1}, {"id": "conpty", "name": "conpty", "path": "rust/src/conpty.rs", "part": "core", "lines": 67, "uses": {"paths": 1}, "changed": null, "commits": 1}, {"id": "detail", "name": "detail", "path": "rust/src/detail.rs", "part": "core", "lines": 369, "uses": {"inspect": 21, "layout": 7, "picker": 1, "profiles": 1, "session": 10, "ui": 6}, "changed": null, "commits": 10}, {"id": "dirpick", "name": "dirpick", "path": "rust/src/dirpick.rs", "part": "core", "lines": 182, "uses": {}, "changed": null, "commits": 3}, {"id": "editor", "name": "editor", "path": "rust/src/editor.rs", "part": "core", "lines": 481, "uses": {"input": 1, "layout": 3, "profiles": 1, "ui": 18}, "changed": null, "commits": 9}, {"id": "gitview", "name": "gitview", "path": "rust/src/gitview.rs", "part": "core", "lines": 557, "uses": {"worktree": 1}, "changed": [557, 0], "commits": 1}, {"id": "handoff", "name": "handoff", "path": "rust/src/handoff.rs", "part": "core", "lines": 93, "uses": {"paths": 3, "sessiondata": 2, "session": 1, "layout": 1, "transcript": 1}, "changed": [80, 16], "commits": 5}, {"id": "input", "name": "input", "path": "rust/src/input.rs", "part": "core", "lines": 87, "uses": {"settings": 2}, "changed": null, "commits": 5}, {"id": "inspect", "name": "inspect", "path": "rust/src/inspect.rs", "part": "core", "lines": 420, "uses": {"session": 1}, "changed": null, "commits": 3}, {"id": "launch", "name": "launch", "path": "rust/src/launch.rs", "part": "core", "lines": 518, "uses": {"notes": 2, "paths": 6, "plugin": 3, "session": 3, "ui": 6, "agent": 8, "workspace": 7, "open": 6}, "changed": [174, 17], "commits": 13}, {"id": "layout", "name": "layout", "path": "rust/src/layout.rs", "part": "core", "lines": 148, "uses": {"profiles": 1, "session": 3, "ui": 4, "agent": 1}, "changed": [5, 1], "commits": 5}, {"id": "lib", "name": "lib", "path": "rust/src/lib.rs", "part": "core", "lines": 1416, "uses": {}, "changed": [1416, 0], "commits": 4}, {"id": "manage", "name": "manage", "path": "rust/src/manage.rs", "part": "core", "lines": 243, "uses": {"session": 5, "sessions": 2, "agent": 5, "profiles": 1, "notes": 1}, "changed": [243, 0], "commits": 2}, {"id": "notes", "name": "notes", "path": "rust/src/notes.rs", "part": "core", "lines": 512, "uses": {"paths": 3, "settings": 3}, "changed": null, "commits": 7}, {"id": "notify", "name": "notify", "path": "rust/src/notify.rs", "part": "core", "lines": 267, "uses": {"settings": 1, "sidebar": 1, "paths": 1}, "changed": null, "commits": 1}, {"id": "open", "name": "open", "path": "rust/src/open.rs", "part": "core", "lines": 84, "uses": {}, "changed": null, "commits": 2}, {"id": "osc7501", "name": "osc7501", "path": "rust/src/osc7501.rs", "part": "core", "lines": 309, "uses": {"sidebar": 1}, "changed": null, "commits": 2}, {"id": "pane_picker", "name": "pane_picker", "path": "rust/src/pane_picker.rs", "part": "core", "lines": 291, "uses": {"dirpick": 2, "layout": 3, "sessions": 4, "ui": 9, "session": 1}, "changed": null, "commits": 1}, {"id": "panels", "name": "panels", "path": "rust/src/panels.rs", "part": "core", "lines": 4059, "uses": {"handoff": 2, "input": 4, "launch": 4, "layout": 8, "picker": 4, "profiles": 2, "quota": 4, "session": 6, "settings": 4, "ui": 114, "worktree": 24, "clipboard": 2, "conpty": 2, "agent": 4, "agent_data": 2, "dirpick": 16, "open": 2, "pane_picker": 15, "sessions": 6, "notify": 9, "osc7501": 8, "sidebar": 49, "workspace": 15}, "changed": [52, 15], "commits": 30}, {"id": "paths", "name": "paths", "path": "rust/src/paths.rs", "part": "core", "lines": 30, "uses": {}, "changed": [4, 0], "commits": 3}, {"id": "picker", "name": "picker", "path": "rust/src/picker.rs", "part": "core", "lines": 786, "uses": {"input": 11, "layout": 15, "profiles": 1, "ui": 128, "settings": 12, "account_settings": 1}, "changed": null, "commits": 20}, {"id": "pins", "name": "pins", "path": "rust/src/pins.rs", "part": "core", "lines": 152, "uses": {"paths": 2}, "changed": null, "commits": 1}, {"id": "plugin", "name": "plugin", "path": "rust/src/plugin.rs", "part": "core", "lines": 75, "uses": {"paths": 1}, "changed": null, "commits": 1}, {"id": "profiles", "name": "profiles", "path": "rust/src/profiles.rs", "part": "core", "lines": 236, "uses": {"agent": 1, "paths": 9}, "changed": [41, 0], "commits": 3}, {"id": "prompttree", "name": "prompttree", "path": "rust/src/prompttree.rs", "part": "core", "lines": 685, "uses": {"agent": 2, "toc": 3, "branch": 1}, "changed": [685, 0], "commits": 2}, {"id": "quota", "name": "quota", "path": "rust/src/quota.rs", "part": "core", "lines": 188, "uses": {"agent": 5, "agent_data": 1, "paths": 1}, "changed": [5, 0], "commits": 4}, {"id": "session", "name": "session", "path": "rust/src/session.rs", "part": "core", "lines": 625, "uses": {"paths": 4, "agent": 8, "agent_data": 8, "sessiondata": 2, "layout": 2, "sessions": 1}, "changed": [30, 2], "commits": 15}, {"id": "sessiondata", "name": "sessiondata", "path": "rust/src/sessiondata.rs", "part": "core", "lines": 210, "uses": {"sync": 1, "session": 2}, "changed": [210, 0], "commits": 1}, {"id": "sessions", "name": "sessions", "path": "rust/src/sessions.rs", "part": "core", "lines": 2111, "uses": {"input": 3, "layout": 6, "open": 1, "profiles": 1, "session": 8, "ui": 83, "paths": 3, "pins": 10, "picker": 5, "transcript": 1}, "changed": null, "commits": 9}, {"id": "settings", "name": "settings", "path": "rust/src/settings.rs", "part": "core", "lines": 199, "uses": {"paths": 3}, "changed": null, "commits": 6}, {"id": "settings_docs", "name": "settings_docs", "path": "rust/src/settings_docs.rs", "part": "core", "lines": 326, "uses": {"paths": 3}, "changed": null, "commits": 1}, {"id": "sidebar", "name": "sidebar", "path": "rust/src/sidebar.rs", "part": "core", "lines": 598, "uses": {"layout": 3, "ui": 2}, "changed": null, "commits": 5}, {"id": "statusline", "name": "statusline", "path": "rust/src/statusline.rs", "part": "core", "lines": 361, "uses": {"quota": 3}, "changed": null, "commits": 2}, {"id": "sync", "name": "sync", "path": "rust/src/sync.rs", "part": "core", "lines": 378, "uses": {"paths": 4, "profiles": 3, "ui": 5}, "changed": [217, 19], "commits": 3}, {"id": "toc", "name": "toc", "path": "rust/src/toc.rs", "part": "core", "lines": 281, "uses": {}, "changed": null, "commits": 1}, {"id": "transcript", "name": "transcript", "path": "rust/src/transcript.rs", "part": "core", "lines": 2440, "uses": {"toc": 13, "ui": 55, "input": 3, "layout": 6, "picker": 5, "profiles": 1, "pins": 6, "sessiondata": 2, "editor": 1, "branch": 1}, "changed": [294, 50], "commits": 10}, {"id": "ui", "name": "ui", "path": "rust/src/ui.rs", "part": "core", "lines": 312, "uses": {"layout": 1}, "changed": null, "commits": 10}, {"id": "workspace", "name": "workspace", "path": "rust/src/workspace.rs", "part": "core", "lines": 510, "uses": {"sidebar": 2, "paths": 2, "sessions": 3, "profiles": 1, "session": 1, "agent_data": 1}, "changed": [3, 0], "commits": 2}, {"id": "worktree", "name": "worktree", "path": "rust/src/worktree.rs", "part": "core", "lines": 305, "uses": {}, "changed": null, "commits": 1}], "tangles": [["account_settings", "agent", "agent_data", "branch", "editor", "layout", "picker", "profiles", "prompttree", "quota", "session", "sessiondata", "sessions", "sync", "transcript", "ui"], ["page:app", "page:branches", "page:editor", "page:manage", "page:tree"]], "head": "d1b63f4", "code": {"pick": {"path": "rust/src/panels.rs", "line": 1645, "from": 1642, "lines": ["if !profiles.iter().any(|p| p.name != from && p.agent.can_hand_off()) {", "    return Ok(Some(\"need a second Claude account to hand off into\".to_string()));", "}", "let Some(to) = crate::pick_handoff_target(profiles, mark, &from)? else { return Ok(None) };", "let (copy, stripped) = match handoff::copy_session(&from, &to, &id) {"]}, "exists": {"path": "rust/src/handoff.rs", "line": 26, "from": 25, "lines": ["let target = to.join(source.strip_prefix(from)?);", "if target.exists() {", "    bail!(\"Target session already exists: {}\", target.display());", "}"]}, "copy": {"path": "rust/src/handoff.rs", "line": 37, "from": 31, "lines": ["let mut strip = |text: String| {", "    let (text, count) = crate::transcript::strip_thinking(&text);", "    stripped += count;", "    text", "};", "let text = strip(std::fs::read_to_string(source)?);", "let text = sessiondata::bring_along(source, &target, text, Part::Whole, &mut strip)?;"]}, "write": {"path": "rust/src/handoff.rs", "line": 40, "from": 37, "lines": ["let text = sessiondata::bring_along(source, &target, text, Part::Whole, &mut strip)?;", "// Last, as it is what makes the copy exist: one that failed part way can be", "// tried again.", "std::fs::write(&target, text)?;", "Ok((target, stripped))"]}, "open": {"path": "rust/src/panels.rs", "line": 1667, "from": 1666, "lines": ["name_pane(panes, &mut new);", "let mut replaced = std::mem::replace(&mut panes[focus], new);", "let _ = replaced.child.kill();"]}, "openfail": {"path": "rust/src/panels.rs", "line": 1660, "from": 1657, "lines": ["let mut new = match spawn_claude_pane(&to, &dir, &Start::Resume(id), cols, rows) {", "    Ok(pane) => pane,", "    Err(e) => {", "        // Left behind, the copy would block the next attempt.", "        let _ = std::fs::remove_file(&copy);", "        return Ok(Some(format!(\"handoff failed: {e}\")));", "    }"]}}, "types": [{"name": "SessionFile", "module": "session", "kind": "struct", "public": true, "members": ["id: String", "file: PathBuf", "modified: SystemTime"], "methods": [], "line": 6}, {"name": "SessionGroup", "module": "session", "kind": "struct", "public": true, "members": ["folder: String", "sessions: Vec<SessionFile>"], "methods": [], "line": 152}, {"name": "PreviewEntry", "module": "session", "kind": "struct", "public": false, "members": ["mtime_ms: u64", "len: u64", "name: String", "summary: String"], "methods": [], "line": 199}, {"name": "PreviewCache", "module": "session", "kind": "struct", "public": false, "members": ["map: std::collections::HashMap<String, PreviewEntry>", "dirty: bool"], "methods": [], "line": 207}, {"name": "Turn", "module": "session", "kind": "struct", "public": true, "members": ["role: String", "text: String"], "methods": [], "line": 404}, {"name": "SessionDetails", "module": "session", "kind": "struct", "public": true, "members": ["id: String", "modified: SystemTime", "session_name: String", "recap: String", "last_prompt: String", "project_path: String"], "methods": [], "line": 460}, {"name": "Part", "module": "sessiondata", "kind": "enum", "public": true, "members": ["Whole", "Cut"], "methods": [], "line": 18}, {"name": "Evidence", "module": "prompttree", "kind": "enum", "public": true, "members": ["NoEdits", "NothingRan", "TestFailed", "SomethingRan", "TestUnclear", "TestPassed"], "methods": [], "line": 28}, {"name": "Command", "module": "prompttree", "kind": "struct", "public": true, "members": ["command: String", "failed: Option<bool>", "after_last_edit: bool", "test: bool", "mixed: bool"], "methods": [], "line": 46}, {"name": "File", "module": "prompttree", "kind": "struct", "public": true, "members": ["path: String", "edits: usize"], "methods": [], "line": 57}, {"name": "Node", "module": "prompttree", "kind": "struct", "public": true, "members": ["id: String", "parent: Option<usize>", "kind: &'static str", "label: String", "text: String", "reply: String", "time: String", "tools: usize", "files: Vec<File>", "commands: Vec<Command>", "evidence: Evidence", "current: bool"], "methods": [], "line": 64}, {"name": "Member", "module": "prompttree", "kind": "struct", "public": true, "members": ["id: String", "head: Option<usize>", "opened: bool"], "methods": [], "line": 85}, {"name": "Tree", "module": "prompttree", "kind": "struct", "public": true, "members": ["nodes: Vec<Node>", "forks: usize", "sessions: Vec<Member>", "records: bool"], "methods": [], "line": 94}, {"name": "Turn", "module": "prompttree", "kind": "struct", "public": false, "members": ["tools: usize", "clock: usize", "edits: Vec<(String, usize, String)>", "commands: Vec<(String, usize, String)>", "results: HashMap<String, bool>", "reply: String"], "methods": [], "line": 130}, {"name": "Builder", "module": "prompttree", "kind": "struct", "public": true, "members": ["nodes: Vec<Node>", "turns: Vec<Turn>", "by_id: HashMap<String, usize>", "owner: HashMap<String, Option<usize>>", "unread_records: bool"], "methods": ["node", "path_to", "parent_of", "label_of", "read"], "line": 225}, {"name": "Cut", "module": "branch", "kind": "enum", "public": true, "members": ["After", "Before"], "methods": [], "line": 23}, {"name": "Branched", "module": "branch", "kind": "struct", "public": true, "members": ["id: String", "prompt: String"], "methods": [], "line": 31}, {"name": "Note", "module": "branch", "kind": "struct", "public": false, "members": ["file: String", "from: String"], "methods": [], "line": 38}, {"name": "L", "module": "transcript", "kind": "struct", "public": false, "members": ["raw: Raw", "ty: String", "uuid: Option<String>", "parent: Option<String>", "v: Option<Value>", "dirty: bool"], "methods": [], "line": 43}, {"name": "Raw", "module": "transcript", "kind": "enum", "public": false, "members": ["Slice(\u2026)", "Owned(\u2026)"], "methods": [], "line": 56}, {"name": "Head", "module": "transcript", "kind": "struct", "public": false, "members": ["ty: Option<String>", "uuid: Option<String>", "parent: Option<String>"], "methods": [], "line": 71}, {"name": "Kind", "module": "transcript", "kind": "enum", "public": false, "members": ["Text", "Think", "Tool", "Mcp", "Agent", "Result", "Notice"], "methods": [], "line": 180}, {"name": "Row", "module": "transcript", "kind": "struct", "public": false, "members": ["line: usize", "blk: usize", "turn: usize", "sub: usize", "user: bool", "who: &'static str", "kind: Kind", "name: String", "tid: String", "agent_id: Option<String>", "agent_prompt: String", "info: std::cell::OnceCell<Info>", "lower: std::cell::OnceCell<String>"], "methods": [], "line": 216}, {"name": "Info", "module": "transcript", "kind": "struct", "public": false, "members": ["preview: String", "text: String", "chars: usize", "big: Option<String>"], "methods": [], "line": 238}, {"name": "DeletePlan", "module": "transcript", "kind": "struct", "public": false, "members": ["set: HashSet<(usize, usize)>", "selected: usize", "paired: usize", "agents: Vec<String>"], "methods": [], "line": 599}, {"name": "PromptKind", "module": "transcript", "kind": "enum", "public": false, "members": ["Pin(\u2026)", "Goto", "Search", "Filter", "Delete(\u2026)", "Leave"], "methods": [], "line": 855}, {"name": "PinDraft", "module": "transcript", "kind": "struct", "public": false, "members": ["from_turn: usize", "to_turn: usize", "from_uuid: Option<String>", "to_uuid: Option<String>", "excerpt: String"], "methods": [], "line": 865}, {"name": "Prompt", "module": "transcript", "kind": "struct", "public": false, "members": ["q: String", "buf: String", "kind: PromptKind"], "methods": [], "line": 932}, {"name": "State", "module": "transcript", "kind": "struct", "public": false, "members": ["acct: String", "file: PathBuf", "id: String", "title: String", "agent_dir: PathBuf", "doc: Doc", "rows: Vec<Row>", "hist: Vec<(Doc, Vec<String>)>", "picked: HashSet<(usize, usize)>", "drop_agents: Vec<String>", "dirty: bool", "sel: usize", "top: usize", "query: String", "filter: String", "flash: String", "turns0: usize", "blocks0: usize"], "methods": [], "line": 938}, {"name": "ViewRow", "module": "transcript", "kind": "struct", "public": true, "members": ["key: (usize, usize)", "turn: usize", "label: String", "who: &'static str", "kind: &'static str", "name: String", "preview: String"], "methods": [], "line": 1886}, {"name": "View", "module": "transcript", "kind": "struct", "public": true, "members": ["rows: Vec<ViewRow>", "dirty: bool", "can_undo: bool", "turns_before: usize", "blocks_before: usize", "turns: usize"], "methods": [], "line": 1900}, {"name": "Block", "module": "transcript", "kind": "struct", "public": true, "members": ["text: String", "json: bool", "editable: bool"], "methods": [], "line": 1911}, {"name": "DeleteInfo", "module": "transcript", "kind": "struct", "public": true, "members": ["selected: usize", "paired: usize", "subagents: usize"], "methods": [], "line": 1919}, {"name": "CutInfo", "module": "transcript", "kind": "struct", "public": true, "members": ["keep: usize", "dropped_turns: usize", "dropped_calls: usize"], "methods": [], "line": 1928}, {"name": "Editor", "module": "transcript", "kind": "struct", "public": true, "members": ["state: State", "stamp: (u64, std::time::SystemTime)"], "methods": ["open", "view", "matching", "block", "edit", "delete_info", "delete", "cut_info", "cut", "fork", "undo", "save"], "line": 1937}, {"name": "Agent", "module": "agent", "kind": "enum", "public": true, "members": ["Claude", "Codex", "Pi"], "methods": ["id", "title", "parse", "home_env", "can_hand_off", "reports_usage", "start_args", "resume_args"], "line": 9}, {"name": "EntryKind", "module": "toc", "kind": "enum", "public": true, "members": ["Prompt", "Command", "Shell", "Compaction", "Notice"], "methods": [], "line": 24}, {"name": "Entry", "module": "toc", "kind": "struct", "public": true, "members": ["row: usize", "turn: usize", "kind: EntryKind", "label: String", "tools: usize", "files: usize"], "methods": [], "line": 35}, {"name": "RowRef", "module": "toc", "kind": "struct", "public": true, "members": ["turn: usize", "line: usize", "value: Option<&'a Value>", "notice: Option<String>", "call: Option<Option<String>>"], "methods": [], "line": 48}]};
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'style') for (const [p, x] of Object.entries(v)) node.style.setProperty(p, x);
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  node.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  return node;
+}
+function svg(tag, attrs = {}, ...kids) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...kids);
+  return node;
+}
+
+/** Replaces what `id` holds, leaving out the parts that are not there. */
+function put(id, ...kids) { $(id).replaceChildren(...kids.filter(Boolean)); }
+
+// ------------------------------------------------------------------ the map
+const mods = new Map(DATA.modules.map((m) => [m.id, m]));
+const usedBy = new Map(DATA.modules.map((m) => [m.id, []]));
+for (const m of DATA.modules) for (const t of Object.keys(m.uses)) usedBy.get(t)?.push(m.id);
+const label = (id) => mods.get(id).name;
+const full = (id) => (id.startsWith('page:') ? 'page › ' : id.startsWith('backend:') ? 'app backend › ' : '') + label(id);
+
+// Grouped by hand for this mockup.
+const COLUMNS = [
+  [['Desktop page', 'page:app page:tree page:branches page:editor page:manage'], ['Desktop backend', 'backend:main backend:host backend:data backend:editing'], ['Git', 'gitview worktree']],
+  [['Sessions and transcripts', 'session sessions sessiondata transcript toc prompttree branch handoff manage pins editor detail inspect']],
+  [['Accounts and agents', 'profiles agent agent_data quota account_settings settings settings_docs sync plugin launch statusline notes paths']],
+  [['Panes and terminal', 'panels pane_picker sidebar workspace open dirpick conpty osc7501 input clipboard notify'], ['Terminal screens', 'lib ui picker layout']],
+];
+const listed = new Set(COLUMNS.flat().flatMap(([, ids]) => ids.split(' ')));
+const extra = [...mods.keys()].filter((id) => !listed.has(id));
+if (extra.length) COLUMNS[0].push(['Other', extra.join(' ')]);
+
+// Made-up activity, to show what the view would look like.
+const AGENTS = [
+  { name: 'claude 1 · alpha', colour: '#8B7BFF', files: ['sessiondata', 'handoff', 'branch'], prompt: 'copy all of a session’s data' },
+  { name: 'codex 1 · cody', colour: '#2FCB8E', files: ['panels', 'handoff', 'sidebar'], prompt: 'show handoff progress in panes' },
+];
+const LENSES = [['structure', 'Structure'], ['changed', 'Changed on this branch'], ['agents', 'Agents at work'], ['loops', 'Loops']];
+const map = { lens: 'structure', sel: null };
+
+const maxLines = Math.max(...DATA.modules.map((m) => m.lines));
+const maxChange = Math.max(1, ...DATA.modules.map((m) => (m.changed ? m.changed[0] + m.changed[1] : 0)));
+
+/** Every module that refers to `id`, directly or through others. */
+function reaching(id) {
+  const seen = new Set();
+  const todo = [id];
+  while (todo.length) for (const up of usedBy.get(todo.pop())) if (up !== id && !seen.has(up)) { seen.add(up); todo.push(up); }
+  return seen;
+}
+
+function buildMap() {
+  const area = $('map-area');
+  for (const column of COLUMNS) {
+    area.append(el('div', { class: 'col' }, ...column.map(([title, ids]) => {
+      const here = ids.split(' ').filter((id) => mods.has(id)).sort((a, b) => mods.get(b).lines - mods.get(a).lines);
+      const lines = here.reduce((n, id) => n + mods.get(id).lines, 0);
+      return el('div', { class: 'area' }, el('h3', {}, el('span', {}, title), el('span', {}, `${(lines / 1000).toFixed(1)}k lines`)),
+        el('div', { class: 'mods' }, ...here.map((id) => {
+          const m = mods.get(id);
+          return el('button', { class: 'mod', 'data-id': id, title: `${m.path} · ${m.lines} lines`, onclick: (e) => { e.stopPropagation(); map.sel = map.sel === id ? null : id; drawMap(); } },
+            m.name, el('span', { class: 'size', style: { '--w': `${Math.max(6, Math.sqrt(m.lines / maxLines) * 100)}%` } }));
+        })));
+    })));
+  }
+  $('map-scroll').addEventListener('click', () => { if (map.sel) { map.sel = null; drawMap(); } });
+}
+
+function drawWires() {
+  const board = $('wires');
+  board.replaceChildren();
+  board.setAttribute('width', $('map-area').scrollWidth);
+  board.setAttribute('height', $('map-area').scrollHeight);
+  if (!map.sel) return;
+  const origin = $('map-area').getBoundingClientRect();
+  const box = (id) => document.querySelector(`.mod[data-id="${id}"]`).getBoundingClientRect();
+  const wire = (from, to, colour) => {
+    const a = box(from), b = box(to);
+    const ax = a.left + a.width / 2 - origin.left, ay = a.top + a.height / 2 - origin.top;
+    const bx = b.left + b.width / 2 - origin.left, by = b.top + b.height / 2 - origin.top;
+    const bend = Math.max(30, Math.abs(bx - ax) / 2);
+    const dir = bx >= ax ? 1 : -1;
+    board.append(svg('path', { d: `M${ax} ${ay} C${ax + dir * bend} ${ay} ${bx - dir * bend} ${by} ${bx} ${by}`, stroke: colour }));
+  };
+  for (const to of Object.keys(mods.get(map.sel).uses)) wire(map.sel, to, '#8B7BFF');
+  for (const from of usedBy.get(map.sel)) wire(from, map.sel, '#ffb454');
+}
+
+function drawMap() {
+  $('lens').replaceChildren(...LENSES.map(([key, name]) => el('button', { class: map.lens === key ? 'on' : '', onclick: () => { map.lens = key; drawMap(); } }, name)));
+  const sel = map.sel && mods.get(map.sel);
+  const affected = sel ? reaching(sel.id) : new Set();
+  const [loop, loop2] = [new Set(DATA.tangles[0] || []), new Set(DATA.tangles[1] || [])];
+  for (const node of document.querySelectorAll('.mod')) {
+    const id = node.dataset.id;
+    const m = mods.get(id);
+    node.className = 'mod';
+    node.querySelector('.dots')?.remove();
+    node.style.removeProperty('--heat');
+    if (map.lens === 'changed') {
+      if (m.changed) { node.classList.add('chg'); node.style.setProperty('--heat', `${Math.round(18 + 52 * Math.sqrt((m.changed[0] + m.changed[1]) / maxChange))}%`); }
+      else if (!sel) node.classList.add('faded');
+    } else if (map.lens === 'agents') {
+      const on = AGENTS.filter((a) => a.files.includes(id));
+      if (on.length) node.append(el('span', { class: 'dots' }, ...on.map((a) => el('i', { style: { '--c': a.colour } }))));
+      if (on.length > 1) node.classList.add('clash');
+      else if (!on.length && !sel) node.classList.add('faded');
+    } else if (map.lens === 'loops') {
+      if (loop.has(id)) node.classList.add('loop');
+      else if (loop2.has(id)) node.classList.add('loop2');
+      else if (!sel) node.classList.add('faded');
+    }
+    if (sel) {
+      const out = id in sel.uses, into = usedBy.get(sel.id).includes(id);
+      if (id === sel.id) node.classList.add('sel');
+      else if (out && into) node.classList.add('both');
+      else if (out) node.classList.add('out');
+      else if (into) node.classList.add('in');
+      else if (affected.has(id)) node.classList.add('reach');
+      else node.classList.add('faded');
+    }
+  }
+  const notes = {
+    structure: ['Bar length: size. ', 'Click a module to draw its references.'],
+    changed: ['Green: changed on this branch compared with main; brighter means more lines. Read from git.'],
+    agents: ['Sample activity: neither agent is real. Red ring: both are changing the same module.'],
+    loops: ['Red and amber: two groups in which every module refers to every other, directly or through others.'],
+  };
+  $('map-note').replaceChildren(...(sel
+    ? [el('i', { style: { '--c': '#8B7BFF' } }), 'it refers to', el('i', { style: { '--c': '#ffb454' } }), 'refers to it', el('i', { style: { '--c': '#5aa9e6' } }), 'reaches it through others (dashed)']
+    : notes[map.lens]));
+  drawWires();
+  drawMapSide(affected);
+  drawSources();
+}
+
+const jump = (id, extraText) => el('button', { onclick: () => { map.sel = id; drawMap(); } }, full(id), extraText ? el('em', {}, extraText) : null);
+const stat = (value, name) => el('div', {}, el('b', {}, String(value)), el('span', {}, name));
+
+function drawMapSide(affected) {
+  const sel = map.sel && mods.get(map.sel);
+  if (sel) {
+    $('map-side-title').textContent = 'Module';
+    const uses = Object.entries(sel.uses).sort((a, b) => b[1] - a[1]);
+    const by = usedBy.get(sel.id).map((id) => [id, mods.get(id).uses[sel.id]]).sort((a, b) => b[1] - a[1]);
+    const sample = AGENTS.filter((a) => a.files.includes(sel.id));
+    put('map-side',
+      el('h2', {}, full(sel.id)), el('p', { class: 'muted' }, sel.path),
+      el('div', { class: 'stats' }, stat(sel.lines.toLocaleString(), 'lines'), stat(sel.commits, 'commits'), stat(sel.changed ? `+${sel.changed[0]} −${sel.changed[1]}` : '—', 'this branch')),
+      el('h4', {}, `Refers to ${uses.length}`), el('div', { class: 'chips' }, ...uses.map(([id, n]) => jump(id, n))),
+      el('h4', {}, `Referred to by ${by.length}`), el('div', { class: 'chips' }, ...by.map(([id, n]) => jump(id, n))),
+      el('div', { class: 'callout' }, `${affected.size} of ${mods.size - 1} other modules reach this one through references. That is where to look after changing it, not proof that they are affected.`),
+      sample.length ? el('h4', {}, 'Prompts that edited it · sample') : null,
+      ...sample.map((a) => el('div', { class: 'line' }, el('span', { class: 'who', style: { '--c': a.colour } }), `“${a.prompt}” · ${a.name}`)));
+    return;
+  }
+  $('map-side-title').textContent = { structure: 'This repo', changed: 'This branch', agents: 'Agents at work', loops: 'Loops' }[map.lens];
+  const edges = DATA.modules.reduce((n, m) => n + Object.keys(m.uses).length, 0);
+  if (map.lens === 'structure') {
+    const top = [...usedBy].sort((a, b) => b[1].length - a[1].length).slice(0, 6);
+    const big = [...DATA.modules].sort((a, b) => b.lines - a.lines).slice(0, 5);
+    put('map-side',
+      el('div', { class: 'stats' }, stat(mods.size, 'modules'), stat(edges, 'references'), stat(`${(DATA.modules.reduce((n, m) => n + m.lines, 0) / 1000).toFixed(1)}k`, 'lines')),
+      el('h4', {}, 'Most referred to'), el('div', { class: 'chips' }, ...top.map(([id, list]) => jump(id, list.length))),
+      el('h4', {}, 'Largest'), el('div', { class: 'chips' }, ...big.map((m) => jump(m.id, `${m.lines} lines`))),
+      el('p', { class: 'muted' }, 'References are read from the code without running it. Calls made through traits, function values or strings can be missed. The areas were grouped by hand for this mockup.'));
+  } else if (map.lens === 'changed') {
+    const changed = DATA.modules.filter((m) => m.changed).sort((a, b) => b.changed[0] + b.changed[1] - a.changed[0] - a.changed[1]);
+    put('map-side',
+      el('div', { class: 'stats' }, stat(changed.length, 'changed'), stat(`+${changed.reduce((n, m) => n + m.changed[0], 0).toLocaleString()}`, 'added'), stat(`−${changed.reduce((n, m) => n + m.changed[1], 0).toLocaleString()}`, 'removed')),
+      el('h4', {}, 'Most changed'), el('div', { class: 'chips' }, ...changed.slice(0, 14).map((m) => jump(m.id, `+${m.changed[0]}`))),
+      el('p', { class: 'muted' }, `gui-agents at ${DATA.head} compared with main. Click a module to see what reaches it. Most of lib is not new: it was main.rs before this branch, and git counts the move as added lines.`));
+  } else if (map.lens === 'agents') {
+    put('map-side',
+      el('p', {}, el('span', { class: 'tag sample', style: { color: '#a52a30' } }, 'Sample data')),
+      ...AGENTS.map((a) => el('div', {}, el('div', { class: 'line' }, el('span', { class: 'who', style: { '--c': a.colour } }), el('b', {}, a.name)), el('p', { class: 'muted' }, `“${a.prompt}”`), el('div', { class: 'chips' }, ...a.files.map((id) => jump(id))))),
+      el('div', { class: 'callout red' }, 'Both agents are changing handoff.rs. In the real view, this would come from each worktree’s changes and the files their transcripts record as edited.'));
+  } else {
+    put('map-side',
+      el('div', { class: 'callout red' }, `${DATA.tangles[0].length} Rust modules refer to each other in a loop: none can be moved into a library of its own without the rest, unless a reference is removed.`),
+      el('div', { class: 'chips' }, ...DATA.tangles[0].map((id) => jump(id))),
+      DATA.tangles[1] ? el('div', { class: 'callout' }, `The page’s ${DATA.tangles[1].length} scripts form another: they share one namespace.`) : null,
+      DATA.tangles[1] ? el('div', { class: 'chips' }, ...DATA.tangles[1].map((id) => jump(id))) : null,
+      el('p', { class: 'muted' }, 'A loop is not a bug by itself. Click a module to see what it refers to and what refers to it.'));
+  }
+}
+
+// ------------------------------------------------------- states and rules
+const W = 190, H = 50;
+const STATES = {
+  here: { x: 40, y: 20, name: 'Session in A', sub: 'running or stopped' },
+  chosen: { x: 40, y: 130, name: 'Account B chosen', sub: 'checking B' },
+  refused: { x: 380, y: 130, name: 'Refused', sub: 'B already has it', kind: 'bad' },
+  data: { x: 40, y: 245, name: 'Data copied to B', sub: 'no transcript yet' },
+  partial: { x: 380, y: 245, name: 'Part copied', sub: 'can be retried', kind: 'bad' },
+  ready: { x: 40, y: 360, name: 'Copy ready', sub: 'transcript written' },
+  done: { x: 40, y: 490, name: 'Running in B', sub: 'old pane closed', kind: 'end' },
+  left: { x: 380, y: 475, name: 'Pane failed to open', sub: 'transcript removed', kind: 'bad' },
+};
+// code: the key into DATA.code; none means no line of code was pointed at.
+const MOVES = [
+  { id: 'pick', from: 'here', to: 'chosen', text: 'choose account', code: 'pick' },
+  { id: 'exists', from: 'chosen', to: 'refused', text: 'session exists in B', code: 'exists' },
+  { id: 'copy', from: 'chosen', to: 'data', text: 'copy files, strip thinking', code: 'copy' },
+  { id: 'fail', from: 'chosen', to: 'partial', text: 'a copy fails', bend: true },
+  { id: 'retry', from: 'partial', to: 'chosen', text: 'try again', back: true },
+  { id: 'write', from: 'data', to: 'ready', text: 'write transcript last', code: 'write' },
+  { id: 'open', from: 'ready', to: 'done', text: 'pane opens', code: 'open' },
+  { id: 'openfail', from: 'ready', to: 'left', text: 'pane fails to open', code: 'openfail' },
+];
+
+function drawDiagram(host, { selected, path, stale, onPick }) {
+  const board = svg('svg', { class: 'diagram', width: 700, height: 560, viewBox: '0 0 700 560' });
+  board.append(svg('defs', {}, svg('marker', { id: `arrow-${host.id}`, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' }, svg('path', { d: 'M0 0L8 4L0 8z', fill: '#8a96b2' }))));
+  const badges = [];
+  for (const move of MOVES) {
+    const a = STATES[move.from], b = STATES[move.to];
+    let d, tx, ty;
+    if (move.back) { d = `M${a.x + W} ${a.y + H / 2} C${a.x + W + 110} ${a.y + H / 2} ${a.x + W + 120} 78 ${a.x + 60} 78 C300 78 200 84 ${b.x + W - 30} ${b.y - 3}`; tx = 425; ty = 78; }
+    else if (a.x === b.x) { d = `M${a.x + W / 2} ${a.y + H} L${b.x + W / 2} ${b.y - 2}`; tx = a.x + W / 2; ty = (a.y + H + b.y) / 2; }
+    else if (a.y === b.y) { d = `M${a.x + W} ${a.y + H / 2} L${b.x - 2} ${b.y + H / 2}`; tx = (a.x + W + b.x) / 2; ty = a.y + H / 2; }
+    else { d = `M${a.x + W} ${a.y + H - 8} C${a.x + W + 90} ${a.y + H} ${b.x - 90} ${b.y + 10} ${b.x - 2} ${b.y + H / 2}`; tx = (a.x + W + b.x) / 2; ty = (a.y + H + b.y + H / 2) / 2 - 6; }
+    const width = move.text.length * 5.7 + 14;
+    const step = path?.indexOf(move.id) ?? -1;
+    const group = svg('g', { class: 'tr' + (move.code ? '' : ' unsure') + (selected === move.id ? ' sel' : '') + (step >= 0 ? ' onpath' : '') + (stale === move.id ? ' stale' : '') },
+      svg('path', { d, class: 'line1', 'marker-end': `url(#arrow-${host.id})` }), svg('path', { d, class: 'hit' }),
+      svg('rect', { x: tx - width / 2, y: ty - 10, width, height: 20, rx: 7 }),
+      svg('text', { x: tx, y: ty + 4, 'text-anchor': 'middle' }, `${stale === move.id ? '⚠ ' : ''}${move.text}`));
+    if (onPick) group.addEventListener('click', () => onPick(move.id));
+    board.append(group);
+    if (step >= 0) badges.push([tx - width / 2 - 6, ty, step + 1]);
+  }
+  const onPath = new Set((path || []).flatMap((id) => { const m = MOVES.find((x) => x.id === id); return [m.from, m.to]; }));
+  for (const [key, s] of Object.entries(STATES)) {
+    board.append(svg('g', { class: `st ${s.kind || ''}${onPath.has(key) ? ' onpath' : ''}` },
+      svg('rect', { x: s.x, y: s.y, width: W, height: H, rx: 13 }),
+      svg('text', { x: s.x + W / 2, y: s.y + 22, 'text-anchor': 'middle' }, s.name),
+      svg('text', { class: 'sub', x: s.x + W / 2, y: s.y + 38, 'text-anchor': 'middle' }, s.sub)));
+  }
+  for (const [x, y, n] of badges) board.append(svg('circle', { class: 'step', cx: x, cy: y, r: 10 }), svg('text', { class: 'stepn', x, y: y + 4, 'text-anchor': 'middle' }, String(n)));
+  host.replaceChildren(board);
+}
+
+const states = { sel: 'openfail', stale: false };
+function codeBlock(key) {
+  const c = DATA.code[key];
+  return [el('p', { class: 'muted' }, `${c.path}:${c.line}`), el('pre', {}, ...c.lines.map((text, i) => el(c.from + i === c.line ? 'span' : 'span', { class: c.from + i === c.line ? 'hit' : '' }, text + (c.from + i === c.line ? '' : '\n'))))];
+}
+function drawStates() {
+  const stale = states.stale ? 'copy' : null;
+  drawDiagram($('states-canvas'), { selected: states.sel, stale, onPick: (id) => { states.sel = id; drawStates(); } });
+  $('stale-btn').textContent = states.stale ? 'Hide: code changed since' : 'Show: code changed since';
+  const move = MOVES.find((m) => m.id === states.sel);
+  put('states-side', 
+    el('h2', {}, move.text),
+    el('p', { class: 'muted' }, `${STATES[move.from].name} → ${STATES[move.to].name}`),
+    stale === move.id ? el('div', { class: 'callout' }, 'Sample: the code behind this line changed after the diagram was drawn. It stays marked until someone reviews it.') : null,
+    ...(move.code ? codeBlock(move.code) : [el('div', { class: 'callout' }, 'No single line of code makes this step: it is what happens when an error stops the copy. Check it yourself or leave it marked.')]),
+    el('div', { class: 'acts' }, el('button', { class: 'ghost' }, 'Looks right'), el('button', { class: 'ghost' }, 'Fix…'), el('button', { class: 'go' }, 'Ask an agent to recheck')),
+    el('p', { class: 'muted' }, 'Buttons are not wired up in this mockup. “Ask an agent” would use AI tokens; showing and marking would not.'));
+}
+
+const RULES = [
+  { text: 'A session already in B is never overwritten', ok: true, path: null,
+    why: 'Every way to “Copy ready” passes the check that refuses an existing session.' },
+  { text: 'B never has a transcript before the data it names', ok: true, path: null,
+    why: 'The only step that writes the transcript comes after the step that copies the data.' },
+  { text: 'A failed handoff leaves nothing behind in B', ok: false, path: ['pick', 'copy', 'write', 'openfail'],
+    why: 'When the new pane fails to open, only the transcript is removed. The copied folder, file history, tasks and session prompt stay in B.',
+    steps: ['You choose account B.', 'The session’s data is copied into B.', 'The transcript is written.', 'The pane fails to open. Only the transcript is removed.'] },
+];
+const rules = { sel: 2 };
+function drawRules() {
+  $('rule-list').replaceChildren(...RULES.map((r, i) => el('button', { class: 'rule' + (rules.sel === i ? ' sel' : ''), onclick: () => { rules.sel = i; drawRules(); } },
+    el('b', {}, r.text), el('span', { class: `res ${r.ok ? 'ok' : 'no'}` }, r.ok ? 'holds · sample' : 'breaks · sample'))));
+  const r = RULES[rules.sel];
+  drawDiagram($('rules-canvas'), { path: r.path });
+  $('rule-title').textContent = r.ok ? 'Rule holds' : 'Rule broken';
+  put('rules-side', 
+    el('div', { class: 'callout red' }, el('b', {}, 'Sample screen. No checker was run. '), r.ok ? 'This result is made up to show the screen.' : 'This path comes from reading the code. It has not been checked by a tool or reproduced.'),
+    el('h2', {}, r.text), el('p', {}, r.why),
+    r.steps ? el('h4', {}, 'Shortest way to break it') : null,
+    r.steps ? el('ol', { class: 'path' }, ...r.steps.map((s, i) => el('li', {}, el('i', {}, String(i + 1)), el('span', {}, s)))) : null,
+    ...(r.ok ? [] : codeBlock('openfail')),
+    r.ok ? null : el('div', { class: 'acts' }, el('button', { class: 'go' }, 'Write a test that shows it'), el('button', { class: 'ghost' }, 'The rule is wrong')),
+    el('h4', {}, 'Not in this model'), el('p', { class: 'muted' }, 'What each copied file contains, two handoffs at once, and a full disk part way through writing the transcript.'));
+}
+
+// ------------------------------------------------------------------- tabs
+let tab = 'map';
+function drawSources() {
+  const tags = tab === 'uml' ? UML.find((u) => u[0] === uml.kind)[2]
+    : tab === 'docs' ? [['sample', 'Sample pages · no generator yet'], ['code', 'Class and package data from code']]
+    : tab === 'xml' ? [['draft', 'Draft by AI · not checked']]
+    : tab === 'map'
+    ? (map.lens === 'agents' ? [['sample', 'Sample agent activity'], ['code', 'Modules read from code']] : [['code', map.lens === 'changed' ? 'Read from code and git' : 'Read from code']])
+    : tab === 'states' ? [['draft', 'Draft by AI · not checked'], ['code', 'Code excerpts are real']] : [['sample', 'Sample results · no checker run']];
+  $('sources').replaceChildren(...tags.map(([kind, text]) => el('span', { class: `tag ${kind}` }, text)));
+}
+function show(name) {
+  tab = name;
+  for (const main of document.querySelectorAll('main')) main.classList.toggle('on', main.id === `tab-${name}`);
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === name);
+  ({ map: drawMap, uml: drawUml, docs: drawDocs, states: drawStates, xml: drawXml, rules: drawRules })[name]();
+  drawSources();
+}
+$('map-sub').textContent = `gui-agents at ${DATA.head} · ${mods.size} modules`;
+for (const b of $('tabs').children) b.addEventListener('click', () => show(b.dataset.tab));
+$('stale-btn').addEventListener('click', () => { states.stale = !states.stale; if (states.stale) states.sel = 'copy'; drawStates(); });
+window.addEventListener('resize', () => { if (tab === 'map') drawWires(); });
+buildMap();
+// ================================================================ drawing
+const sg = (cls, ...kids) => svg('g', cls ? { class: cls } : {}, ...kids);
+const srect = (x, y, w, h, cls = 'box', rx = 8) => svg('rect', { x, y, width: w, height: h, rx, class: cls });
+const stext = (x, y, value, cls, anchor) => svg('text', { x, y, ...(cls ? { class: cls } : {}), ...(anchor ? { 'text-anchor': anchor } : {}) }, value);
+const spath = (d, cls = 'edge', marker) => svg('path', { d, class: cls, ...(marker ? { 'marker-end': `url(#${marker})` } : {}) });
+let drawings = 0;
+/** An empty drawing with its own arrow heads. */
+function sheet(w, h) {
+  const id = `d${++drawings}`;
+  const head = (name, shape, attrs) => svg('marker', { id: `${id}-${name}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, orient: 'auto' }, svg('path', { d: shape, ...attrs }));
+  const board = svg('svg', { class: 'uml', width: w, height: h, viewBox: `0 0 ${w} ${h}` }, svg('defs', {},
+    head('open', 'M1 1L9 5L1 9', { fill: 'none', stroke: '#aab5d1', 'stroke-width': 1.5 }),
+    head('full', 'M0 0L10 5L0 10z', { fill: '#aab5d1' })));
+  return { board, open: `${id}-open`, full: `${id}-full` };
+}
+function edgeLabel(x, y, value) {
+  const w = value.length * 6 + 8;
+  return sg('', srect(x - w / 2, y - 8, w, 15, 'lblbg', 4), stext(x, y + 3, value, 'lbl', 'middle'));
+}
+
+// ------------------------------------------------------------- packages
+const AREAS = COLUMNS.flat().map(([name, ids]) => ({ name, ids: ids.split(' ').filter((id) => mods.has(id)) }));
+const areaOf = new Map(AREAS.flatMap((a) => a.ids.map((id) => [id, a.name])));
+const areaLinks = (() => {
+  const sum = new Map();
+  for (const m of DATA.modules) for (const [to, n] of Object.entries(m.uses)) {
+    const a = areaOf.get(m.id), b = areaOf.get(to);
+    if (a && b && a !== b) sum.set(`${a}|${b}`, (sum.get(`${a}|${b}`) || 0) + n);
+  }
+  return [...sum].map(([key, n]) => { const [from, to] = key.split('|'); return { from, to, n }; }).sort((a, b) => b.n - a.n);
+})();
+const ROUND = ['Desktop page', 'Desktop backend', 'Accounts and agents', 'Terminal screens', 'Sessions and transcripts', 'Panes and terminal', 'Git'];
+const PLACES = Object.fromEntries(ROUND.map((name, i) => { const angle = ((i / ROUND.length) * 2 - 0.72) * Math.PI; return [name, [Math.round(505 + 375 * Math.cos(angle) - 95), Math.round(300 + 245 * Math.sin(angle) - 31)]]; }));
+
+/** Where the line from the middle of a box towards a point leaves the box. */
+function rim([x, y, w, h], tx, ty) {
+  const cx = x + w / 2, cy = y + h / 2, dx = tx - cx, dy = ty - cy;
+  const k = 1 / Math.max(Math.abs(dx) / (w / 2), Math.abs(dy) / (h / 2), 1e-9);
+  return [cx + dx * k, cy + dy * k];
+}
+
+function packageDiagram({ least = 8, sel = null, onPick } = {}) {
+  const { board, open } = sheet(970, 600);
+  // With the tab on top, so no arrow ends hidden under it.
+  const boxOf = (name) => { const [x, y] = PLACES[name]; return [x, y - 12, 190, 74]; };
+  const shown = areaLinks.filter((l) => (sel ? l.from === sel || l.to === sel : l.n >= least));
+  const labels = [];
+  for (const link of shown) {
+    const a = boxOf(link.from), b = boxOf(link.to);
+    const [x1, y1] = rim(a, b[0] + b[2] / 2, b[1] + b[3] / 2);
+    const [x2, y2] = rim(b, a[0] + a[2] / 2, a[1] + a[3] / 2);
+    // Two directions between the same pair are kept apart.
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1, ox = (-(y2 - y1) / len) * 7, oy = ((x2 - x1) / len) * 7;
+    board.append(sg(sel ? 'hot' : '', spath(`M${x1 + ox} ${y1 + oy} L${x2 + ox} ${y2 + oy}`, 'edge dash', open)));
+    const t = 0.38;
+    labels.push(edgeLabel(x1 + (x2 - x1) * t + ox, y1 + (y2 - y1) * t + oy, String(link.n)));
+  }
+  for (const area of AREAS.filter((a) => PLACES[a.name])) {
+    const [x, y] = PLACES[area.name], w = 190, h = 62;
+    const node = sg('node' + (sel === area.name ? ' sel' : ''), srect(x, y - 12, 74, 14, 'box cap', 4), srect(x, y, w, h), stext(x + w / 2, y + 26, area.name, 'title', 'middle'), stext(x + w / 2, y + 45, `${area.ids.length} modules`, 'stereo', 'middle'));
+    if (onPick) node.addEventListener('click', () => onPick(area.name));
+    board.append(node);
+  }
+  board.append(...labels);
+  return board;
+}
+
+// -------------------------------------------------------------- classes
+const CLASS_VIEWS = {
+  'Prompt tree': ['Tree', 'Node', 'Member', 'Command', 'File', 'Evidence', 'Cut', 'Branched'],
+  'Sessions': ['SessionGroup', 'SessionFile', 'SessionDetails', 'Turn@session', 'Part', 'Agent'],
+  'Transcript editor': ['Editor', 'View', 'ViewRow', 'Block', 'DeleteInfo', 'CutInfo'],
+};
+function classTypes(view, privates) {
+  const base = CLASS_VIEWS[view].map((key) => { const [name, module] = key.split('@'); return DATA.types.find((t) => t.name === name && (!module || t.module === module)); }).filter(Boolean);
+  if (privates && view === 'Transcript editor') base.push(...DATA.types.filter((t) => ['State', 'Row', 'Info', 'Kind'].includes(t.name) && t.module === 'transcript'));
+  return base;
+}
+function classLinks(types) {
+  const links = [];
+  for (const t of types) for (const member of t.members) {
+    const f = member.match(/^(\w+): (.+)$/);
+    if (!f) continue;
+    for (const other of types) {
+      if (other !== t && new RegExp(`\\b${other.name}\\b`).test(f[2])) links.push({ from: t.name, to: other.name, field: f[1], many: /\bVec<|HashMap<|\[/.test(f[2]), maybe: /\bOption</.test(f[2]) });
+    }
+  }
+  // An editor keeps its state in a private field.
+  return links;
+}
+const clipText = (value, n) => (value.length > n ? `${value.slice(0, n - 1)}…` : value);
+function classDiagram(view, { privates = false, members = true, sel = null, onPick } = {}) {
+  const types = classTypes(view, privates);
+  const links = classLinks(types);
+  // A type sits one column to the right of whatever holds it.
+  const depth = new Map(types.map((t) => [t.name, 0]));
+  for (let round = 0; round < types.length; round++) for (const l of links) if (depth.get(l.to) <= depth.get(l.from)) depth.set(l.to, Math.min(3, depth.get(l.from) + 1));
+  const W2 = 218, GAP = 96;
+  const columns = [];
+  for (const t of types) (columns[depth.get(t.name)] ||= []).push(t);
+  const at = new Map();
+  let height = 0;
+  columns.forEach((column, c) => {
+    let y = 18;
+    for (const t of column || []) {
+      const list = members ? [...t.members.slice(0, 8), ...(t.members.length > 8 ? [`+ ${t.members.length - 8} more`] : [])] : [];
+      const ops = members ? t.methods.slice(0, 5).map((m) => `${m}()`).concat(t.methods.length > 5 ? [`+ ${t.methods.length - 5} more`] : []) : [];
+      const h = 34 + (list.length ? list.length * 15 + 8 : 0) + (ops.length ? ops.length * 15 + 8 : 0);
+      at.set(t.name, { x: 18 + c * (W2 + GAP), y, w: W2, h, list, ops, t });
+      y += h + 22;
+    }
+    height = Math.max(height, y);
+  });
+  const { board, open } = sheet(18 + columns.length * (W2 + GAP), height + 6);
+  const labels = [];
+  for (const l of links) {
+    const a = at.get(l.from), b = at.get(l.to);
+    const forward = b.x > a.x;
+    const x1 = forward ? a.x + a.w : a.x, y1 = a.y + 18;
+    const x2 = forward ? b.x : b.x + b.w, y2 = b.y + 18;
+    const hot = sel && (sel === l.from || sel === l.to);
+    const bend = forward ? 46 : -46;
+    board.append(sg((hot ? 'hot' : '') + (sel && !hot ? ' dim' : ''), spath(`M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`, 'edge', open)));
+    labels.push(sg(sel && !hot ? 'dim' : '', edgeLabel(x2 - bend * 0.85, y2 - 9, `${l.field}${l.many ? ' *' : l.maybe ? ' 0..1' : ''}`)));
+  }
+  for (const { x, y, w, h, list, ops, t } of at.values()) {
+    const node = sg('node' + (sel === t.name ? ' sel' : ''), srect(x, y, w, h), srect(x, y, w, 34, 'box cap'),
+      stext(x + w / 2, y + 13, `«${t.kind === 'enum' ? 'enumeration' : 'struct'}»${t.public ? '' : ' private'}`, 'stereo', 'middle'), stext(x + w / 2, y + 28, t.name, 'title', 'middle'),
+      ...list.map((m, i) => stext(x + 9, y + 50 + i * 15, clipText(m, 31))));
+    if (ops.length) {
+      const top = y + 34 + (list.length ? list.length * 15 + 8 : 0);
+      node.append(spath(`M${x} ${top} H${x + w}`), ...ops.map((m, i) => stext(x + 9, top + 16 + i * 15, m)));
+    }
+    if (onPick) node.addEventListener('click', () => onPick(t.name));
+    board.append(node);
+  }
+  board.append(...labels);
+  return board;
+}
+
+// ------------------------------------------------------------ component
+function componentDiagram() {
+  const { board, open } = sheet(900, 470);
+  const parts = {
+    tui: [30, 40, 180, 'cpit', 'terminal app'], page: [360, 40, 180, 'Desktop page', 'JavaScript'], back: [690, 40, 180, 'Desktop backend', 'Tauri, 54 commands'],
+    core: [360, 190, 180, 'claude_cockpit', 'shared Rust library'], agents: [30, 360, 180, 'Agents', 'Claude Code · Codex · Pi'], disk: [360, 360, 180, 'Account folders', 'sessions, settings'], repo: [690, 360, 180, 'Git repository', 'branches, worktrees'],
+  };
+  const link = (a, b, text) => {
+    const box = (k) => [parts[k][0], parts[k][1], parts[k][2], 64];
+    const [x1, y1] = rim(box(a), parts[b][0] + 90, parts[b][1] + 32), [x2, y2] = rim(box(b), parts[a][0] + 90, parts[a][1] + 32);
+    board.append(spath(`M${x1} ${y1} L${x2} ${y2}`, 'edge', open), edgeLabel((x1 + x2) / 2, (y1 + y2) / 2, text));
+  };
+  link('page', 'back', 'commands'); link('tui', 'core', 'calls'); link('back', 'core', 'calls'); link('core', 'agents', 'starts in a pty'); link('core', 'disk', 'reads, writes'); link('core', 'repo', 'runs git'); link('agents', 'disk', 'write sessions');
+  for (const [x, y, w, name, sub] of Object.values(parts)) board.append(sg('', srect(x, y, w, 64), srect(x + w - 25, y + 8, 17, 12, 'box cap', 2), stext(x + w / 2, y + 30, name, 'title', 'middle'), stext(x + w / 2, y + 48, sub, 'stereo', 'middle')));
+  return board;
+}
+
+// ------------------------------------------------------------- sequence
+const LIFELINES = ['You', 'app.js', 'host.rs', 'handoff.rs', 'sessiondata.rs', 'Account B', 'New pane'];
+// [from, to, text, return?]; a string alone starts or ends a frame.
+const MESSAGES = [
+  [0, 1, 'hand off'], [1, 0, 'which account?', true], [0, 1, 'account B'], [1, 2, 'invoke hand_off'], [2, 3, 'copy_session'], [3, 5, 'already there?'], [3, 4, 'bring_along'], [4, 5, 'side files, history, tasks'], [3, 5, 'write transcript (last)'], [3, 2, 'copy', true], [2, 6, 'start, resume'],
+  'alt|the pane fails to open', [2, 5, 'remove transcript only'], [2, 1, 'error', true], [1, 0, '“Handoff failed”', true],
+  'else|it opens', [2, 2, 'remove the old pane'], [2, 1, 'new pane', true], [1, 0, '“Handed off”', true], 'end',
+];
+function sequenceDiagram() {
+  const X = (i) => 62 + i * 116;
+  const { board, open, full } = sheet(820, 600);
+  const rows = [];
+  let y = 70, frame = null;
+  for (const m of MESSAGES) {
+    if (typeof m === 'string') {
+      const [kind, label_] = m.split('|');
+      if (kind === 'alt') { frame = { top: y, parts: [[y, label_]] }; y += 26; }
+      else if (kind === 'else') { frame.parts.push([y - 6, label_]); y += 22; }
+      else rows.push(srect(24, frame.top, 772, y - frame.top - 6, 'frame', 6), ...frame.parts.map(([top, text], i) => sg('', ...(i ? [spath(`M24 ${top} H796`, 'edge dash')] : []), srect(24, top, text.length * 6.4 + 42, 17, 'framecap', 3), stext(32, top + 12, `${i ? 'else' : 'alt'}  [${text}]`, 'lbl'))));
+      continue;
+    }
+    const [a, b, text, back] = m;
+    if (a === b) { rows.push(spath(`M${X(a)} ${y} h34 v14 h-32`, 'edge', full), stext(X(a) + 40, y + 11, text, 'lbl')); y += 30; continue; }
+    rows.push(spath(`M${X(a)} ${y} L${X(b) + (b > a ? -2 : 2)} ${y}`, `edge${back ? ' dash' : ''}`, back ? open : full), edgeLabel((X(a) + X(b)) / 2, y - 9, text));
+    y += 27;
+  }
+  board.setAttribute('height', y + 10);
+  board.setAttribute('viewBox', `0 0 820 ${y + 10}`);
+  LIFELINES.forEach((name, i) => board.append(spath(`M${X(i)} 44 V${y}`, 'life'), srect(X(i) - 52, 14, 104, 30), stext(X(i), 33, name, 'title', 'middle')));
+  board.append(...rows);
+  return board;
+}
+
+// ------------------------------------------------------------- use cases
+function useCaseDiagram() {
+  const { board } = sheet(720, 470);
+  const person = (x, y, name) => sg('', svg('circle', { cx: x, cy: y, r: 11, class: 'actor' }), spath(`M${x} ${y + 11} v30 M${x - 20} ${y + 22} h40 M${x} ${y + 41} l-16 24 M${x} ${y + 41} l16 24`, 'actor'), stext(x, y + 84, name, 'title', 'middle'));
+  const cases = ['Run agents side by side', 'Move a session to another account', 'Try again from an earlier prompt', 'Edit a transcript', 'See where branches would clash', 'Reuse plugins and skills'];
+  board.append(srect(170, 12, 360, 446, 'box', 14), stext(350, 34, 'Cockpit', 'title', 'middle'));
+  cases.forEach((text, i) => {
+    const y = 76 + i * 68;
+    board.append(spath(`M92 210 L216 ${y}`), ...(i === 0 ? [spath(`M628 210 L484 ${y}`)] : []), svg('ellipse', { cx: 350, cy: y, rx: 134, ry: 25, class: 'box' }), stext(350, y + 4, text, undefined, 'middle'));
+  });
+  board.append(person(70, 180, 'Developer'), person(650, 180, 'Agent'));
+  return board;
+}
+
+// -------------------------------------------------------------- exports
+const mermaidPackages = (least = 8) => {
+  const key = (name) => name.replace(/\W+/g, '_');
+  return ['flowchart LR', ...AREAS.filter((a) => PLACES[a.name]).map((a) => `    ${key(a.name)}["${a.name}"]`), ...areaLinks.filter((l) => l.n >= least).map((l) => `    ${key(l.from)} -->|${l.n}| ${key(l.to)}`)].join('\n');
+};
+/** Mermaid writes generics with ~ and cannot nest or list them, so a type with
+ *  more than one part is shortened to its outer name. */
+const mermaidType = (type) => {
+  const plain = type.replace(/&'?\w* ?/g, '');
+  const one = plain.match(/^(\w+)<(\w+)>$/);
+  return one ? `${one[1]}~${one[2]}~` : plain.replace(/<.*$/, '').replace(/[^\w:]/g, '') || 'value';
+};
+function mermaidClasses(view) {
+  const types = classTypes(view, false);
+  const out = ['classDiagram'];
+  for (const t of types) {
+    out.push(`    class ${t.name} {`, `        <<${t.kind === 'enum' ? 'enumeration' : 'struct'}>>`);
+    for (const m of t.members.slice(0, 8)) { const f = m.match(/^(\w+): (.+)$/); out.push(`        ${f ? `+${mermaidType(f[2])} ${f[1]}` : m.replace(/[^\w]/g, '')}`); }
+    for (const m of t.methods.slice(0, 5)) out.push(`        +${m}()`);
+    out.push('    }');
+  }
+  for (const l of classLinks(types)) out.push(`    ${l.from} --> ${l.many ? '"*" ' : l.maybe ? '"0..1" ' : ''}${l.to} : ${l.field}`);
+  return out.join('\n');
+}
+function plantClasses(view) {
+  const types = classTypes(view, false);
+  return ['@startuml', ...types.flatMap((t) => [`${t.kind === 'enum' ? 'enum' : 'class'} ${t.name} {`, ...t.members.slice(0, 8).map((m) => `  ${m}`), ...t.methods.slice(0, 5).map((m) => `  ${m}()`), '}']), ...classLinks(types).map((l) => `${l.from} --> ${l.many ? '"*" ' : l.maybe ? '"0..1" ' : ''}${l.to} : ${l.field}`), '@enduml'].join('\n');
+}
+function mermaidSequence() {
+  const id = (i) => `P${i}`;
+  const clean = (t) => t.replace(/[;#]/g, ',');
+  const out = ['sequenceDiagram', ...LIFELINES.map((n, i) => `    participant ${id(i)} as ${n}`)];
+  for (const m of MESSAGES) {
+    if (typeof m === 'string') { const [kind, text] = m.split('|'); out.push(kind === 'end' ? '    end' : `    ${kind} ${text}`); }
+    else out.push(`    ${id(m[0])}${m[3] ? '-->>' : '->>'}${id(m[1])}: ${clean(m[2])}`);
+  }
+  return out.join('\n');
+}
+
+// ============================================================== UML tab
+const UML = [
+  ['package', 'Package', [['code', 'Generated from code']]],
+  ['class', 'Class', [['code', 'Read from code (rough scan)']]],
+  ['component', 'Component', [['draft', 'Drawn by hand · not checked']]],
+  ['sequence', 'Sequence', [['draft', 'Draft from reading code · not recorded']]],
+  ['state', 'State machine', [['draft', 'Draft by AI · not checked']]],
+  ['usecase', 'Use case', [['draft', 'Draft · needs your input']]],
+];
+const uml = { kind: 'package', view: 'Prompt tree', area: null, type: null, privates: false, members: true, export: 'mermaid' };
+const snippet = (text) => el('pre', {}, text);
+const para = (text, cls) => el('p', cls ? { class: cls } : {}, text);
+function drawUml() {
+  $('uml-kinds').replaceChildren(...UML.map(([key, name]) => el('button', { class: uml.kind === key ? 'on' : '', onclick: () => { uml.kind = key; drawUml(); drawSources(); } }, name)));
+  const bar = [];
+  let board, side = [], title = UML.find((u) => u[0] === uml.kind)[1];
+  if (uml.kind === 'package') {
+    board = packageDiagram({ sel: uml.area, onPick: (name) => { uml.area = uml.area === name ? null : name; drawUml(); } });
+    bar.push(el('span', {}, uml.area ? `All references to and from ${uml.area}. Click it again to go back.` : 'Arrows with 8 or more references. Click a package to see all of its arrows.'));
+    const list = areaLinks.filter((l) => !uml.area || l.from === uml.area || l.to === uml.area).slice(0, 10);
+    side = [el('h2', {}, uml.area || 'Packages'), para('A package is an area of the repo. The number on an arrow counts references in the code.'), el('h4', {}, 'Strongest'), el('div', {}, ...list.map((l) => el('p', { class: 'muted' }, `${l.from} → ${l.to}: ${l.n}`))), el('div', { class: 'callout' }, 'The areas were grouped by hand. A real version would let you set them in a small file.'), el('h4', {}, 'Mermaid'), snippet(mermaidPackages())];
+  } else if (uml.kind === 'class') {
+    board = classDiagram(uml.view, { privates: uml.privates, members: uml.members, sel: uml.type, onPick: (name) => { uml.type = uml.type === name ? null : name; drawUml(); } });
+    const check = (name, key) => { const box = el('input', { type: 'checkbox' }); box.checked = uml[key]; box.addEventListener('change', () => { uml[key] = box.checked; drawUml(); }); return el('label', {}, box, name); };
+    bar.push(el('div', { class: 'seg' }, ...Object.keys(CLASS_VIEWS).map((v) => el('button', { class: uml.view === v ? 'on' : '', onclick: () => { uml.view = v; uml.type = null; drawUml(); } }, v))), check('Fields and methods', 'members'), uml.view === 'Transcript editor' ? check('Private types', 'privates') : null);
+    const t = classTypes(uml.view, uml.privates).find((x) => x.name === uml.type);
+    side = t
+      ? [el('h2', {}, t.name), para(`rust/src/${t.module}.rs:${t.line}`, 'muted'), el('h4', {}, t.kind === 'enum' ? 'Values' : 'Fields'), snippet(t.members.join('\n') || '(none)'), t.methods.length ? el('h4', {}, 'Public methods') : null, t.methods.length ? snippet(t.methods.map((m) => `${m}()`).join('\n')) : null]
+      : [el('h2', {}, uml.view), para('Click a type to see all of it and where it is. * means many, 0..1 means it may be absent.'), el('div', { class: 'callout' }, 'A line means “has a field of this type”. It does not say who owns it. Read by a rough text scan: the real version would use a Rust parser.'), el('div', { class: 'seg', style: { 'align-self': 'flex-start' } }, ...[['mermaid', 'Mermaid'], ['plantuml', 'PlantUML']].map(([k, n]) => el('button', { class: uml.export === k ? 'on' : '', style: { color: uml.export === k ? '#fff' : '#1d2333' }, onclick: () => { uml.export = k; drawUml(); } }, n))), snippet(uml.export === 'mermaid' ? mermaidClasses(uml.view) : plantClasses(uml.view))];
+  } else if (uml.kind === 'component') {
+    board = componentDiagram();
+    bar.push(el('span', {}, 'The running parts and how they reach each other.'));
+    side = [el('h2', {}, 'Components'), para('This is not something code analysis finds on its own: someone has to say what the parts are.'), el('div', { class: 'callout' }, 'Only the command count (54) was counted from code. The boxes and arrows were drawn by hand.')];
+  } else if (uml.kind === 'sequence') {
+    board = sequenceDiagram();
+    bar.push(el('span', {}, 'One scenario: handing a pane off in the desktop app.'));
+    side = [el('h2', {}, 'Handoff, step by step'), para('Written from reading app.js, host.rs and handoff.rs. Recording a real run would show what happened that time, and nothing about the other branch.'), el('h4', {}, 'Mermaid'), snippet(mermaidSequence())];
+  } else if (uml.kind === 'state') {
+    const host = el('div', { id: 'uml-state' });
+    $('uml-canvas').replaceChildren(host);
+    drawDiagram(host, {});
+    bar.push(el('span', {}, 'The same states as the State diagram tab.'), el('button', { class: 'ghost', onclick: () => show('xml') }, 'Open with nesting and XML'));
+    side = [el('h2', {}, 'State machine'), para('Code shows some states and transitions. The rest is drafted, then reviewed by you.')];
+  } else {
+    board = useCaseDiagram();
+    bar.push(el('span', {}, 'What people want to do with the app.'));
+    side = [el('h2', {}, 'Use cases'), el('div', { class: 'callout' }, 'Code cannot tell what you want users to be able to do. This is a guess from the app’s screens, for you to correct.'), para('For developer docs, a short list in words may serve better than this diagram.', 'muted')];
+  }
+  if (board) $('uml-canvas').replaceChildren(board);
+  put('uml-bar', ...bar);
+  put('uml-side', ...side);
+  $('uml-title').textContent = `${title} diagram`;
+}
+
+// ============================================================= docs tab
+const PAGES = [['README.md', 'readme'], ['packages.md', 'packages'], ['sessions.md', 'sessions'], ['flows/handoff.md', 'handoff'], ['accounts.md', null], ['panes.md', null]];
+const docs = { page: 'sessions', source: false, checked: false };
+/** A page as parts: headings, text, and diagrams that are generated or drafted. */
+function pageParts(page) {
+  if (page === 'readme') return [['h1', 'Architecture'], ['p', 'Cockpit runs coding agents side by side and keeps their accounts and sessions. These pages explain how it is put together.'], ['h2', 'Pages'], ['ul', ['packages.md: the areas of the code', 'sessions.md: how sessions are read, branched and copied', 'flows/handoff.md: moving a session to another account']], ['h2', 'How to read the labels'], ['ul', ['Generated: made from the code by a command. Do not edit by hand.', 'Draft: written by an AI or by hand, not yet reviewed.', 'Reviewed: a person checked it against the code at the commit shown.']]];
+  if (page === 'packages') return [['h1', 'Packages'], ['p', 'Each box is an area of the repo. Arrows show areas with 8 or more references to another.'], ['gen', 'packages', packageDiagram(), mermaidPackages()]];
+  if (page === 'sessions') return [['h1', 'Sessions'], ['written', 'A session is more than its transcript. Anything that copies one has to take what is kept beside it, or the copy leans on the original and breaks when it is deleted.'], ['h2', 'The prompt tree'], ['gen', 'classes: prompt tree', classDiagram('Prompt tree', { members: false }), mermaidClasses('Prompt tree')], ['h2', 'Why branching reads whole turns'], ['written', 'Following parent links from the last message would miss the results of tools that ran side by side, so a branch keeps every line that belongs to a prompt on its path.']];
+  return [['h1', 'Handoff'], ['p', 'Copies a Claude Code session to another account and resumes it there.'], ['h2', 'Steps'], ['draft', 'sequence: handoff', sequenceDiagram(), mermaidSequence()], ['h2', 'States'], ['draft', 'states: handoff', null, mermaidStates()]];
+}
+function markdownOf(parts) {
+  return parts.flatMap(([kind, a, , source]) => {
+    if (kind === 'h1') return [`# ${a}`, ''];
+    if (kind === 'h2') return [`## ${a}`, ''];
+    if (kind === 'p' || kind === 'written') return [a, ''];
+    if (kind === 'ul') return [...a.map((t) => `- ${t}`), ''];
+    return [`<!-- cockpit:begin ${kind === 'gen' ? 'generated' : 'draft'} ${a} -->`, '```mermaid', source, '```', '<!-- cockpit:end -->', ''];
+  }).join('\n');
+}
+function drawDocs() {
+  $('doc-tree').replaceChildren(...PAGES.map(([file, key]) => {
+    const flag = docs.checked && key === 'sessions' ? 'outdated' : docs.checked && key === 'handoff' ? 'review' : '';
+    const b = el('button', { class: docs.page === key ? 'sel' : '', title: key ? file : 'Not in this mockup', onclick: () => { docs.page = key; drawDocs(); } }, el('span', {}, file), flag ? el('em', {}, flag) : null);
+    b.disabled = !key;
+    return b;
+  }));
+  $('doc-view').replaceChildren(...[[false, 'Preview'], [true, 'Markdown']].map(([v, n]) => el('button', { class: docs.source === v ? 'on' : '', onclick: () => { docs.source = v; drawDocs(); } }, n)));
+  const parts = pageParts(docs.page);
+  if (docs.source) {
+    $('doc-body').replaceChildren(el('div', { class: 'md' }, ...markdownOf(parts).split('\n').map((line) => el('div', line.startsWith('<!-- cockpit') ? { class: 'mark' } : {}, line || ' '))));
+  } else {
+    $('doc-body').replaceChildren(el('div', { class: 'paper' }, ...parts.map(([kind, a, drawing]) => {
+      if (kind === 'h1' || kind === 'h2' || kind === 'p') return el(kind, {}, a);
+      if (kind === 'ul') return el('ul', {}, ...a.map((t) => el('li', {}, t)));
+      if (kind === 'written') return el('div', { class: 'block' }, el('div', { class: 'who' }, 'WRITTEN TEXT · kept as it is when diagrams are regenerated'), el('p', {}, a));
+      let picture = drawing;
+      if (!picture) { const host = el('div', { id: 'doc-states' }); drawStateTree(host, {}); picture = host; }
+      return el('div', { class: `block ${kind}` }, el('div', { class: 'who' }, kind === 'gen' ? `GENERATED · ${a}` : `DRAFT, NOT REVIEWED · ${a}`), el('div', { class: 'diag' }, picture));
+    })));
+  }
+  put('doc-side',
+    el('h2', {}, 'Keeping docs current'),
+    el('div', { class: 'acts' }, el('button', { class: 'go', onclick: () => { docs.checked = !docs.checked; drawDocs(); } }, docs.checked ? 'Hide the check' : 'Check docs')),
+    docs.checked ? el('div', { class: 'callout red' }, el('b', {}, 'Sample result. '), 'No command exists yet.') : null,
+    docs.checked ? snippet('$ cpit docs check\npackages.md        up to date\nsessions.md        class diagram is out of date\n                   rust/src/prompttree.rs changed\nflows/handoff.md   needs review\n                   rust/src/handoff.rs changed\n\n2 pages need attention (exit 1)') : null,
+    el('h4', {}, 'Generated blocks'), para('Only what is between the begin and end markers is replaced. Your text stays.'),
+    el('h4', {}, 'Where it goes'), para('docs/architecture/ in the repo. GitHub shows the Mermaid blocks as diagrams, and Git shows their changes.'),
+    el('p', { class: 'muted' }, 'The preview here is drawn by this mockup. GitHub lays diagrams out its own way.'));
+}
+
+// ========================================================= state XML tab
+// One model gives the diagram, the SCXML and the Mermaid, so they agree.
+const MACHINE = [
+  { id: 'checking', box: [40, 24], on: [['target.exists', 'refused'], ['target.free', 'copying']] },
+  { id: 'copying', initial: 'data', note: 'Applies to every step inside “copying”', on: [['copy.failed', 'partial']], states: [
+    { id: 'data', box: [62, 190], on: [['data.copied', 'transcript']] },
+    { id: 'transcript', box: [62, 290], on: [['transcript.written', 'ready', 'rust/src/handoff.rs']] },
+  ] },
+  { id: 'refused', box: [440, 24], final: true },
+  { id: 'partial', box: [440, 240], on: [['retry', 'checking']] },
+  { id: 'ready', box: [40, 420], on: [['pane.opened', 'running', 'rust/src/panels.rs'], ['pane.failed', 'pane_failed', 'rust/src/panels.rs']] },
+  { id: 'running', box: [40, 530], final: true },
+  { id: 'pane_failed', box: [440, 530], final: true },
+];
+const allStates = MACHINE.flatMap((s) => [s, ...(s.states || [])]);
+const allMoves = allStates.flatMap((s) => (s.on || []).map(([event, target, code]) => ({ from: s.id, event, target, code })));
+const xmlView = { sel: 'copy.failed', format: 'scxml' };
+
+function drawStateTree(host, { selected, onPick }) {
+  const { board, full } = sheet(660, 600);
+  const BW = 170, BH = 44;
+  const boxes = new Map(allStates.filter((s) => s.box).map((s) => [s.id, [...s.box, BW, BH]]));
+  boxes.set('copying', [40, 142, 214, 214]);
+  board.append(srect(40, 142, 214, 214, 'compound', 16), stext(54, 164, 'copying', 'title'));
+  for (const s of allStates.filter((x) => x.box)) {
+    const [x, y] = s.box;
+    board.append(sg('', srect(x, y, BW, BH, 'box', 13), ...(s.final ? [srect(x + 4, y + 4, BW - 8, BH - 8, 'box', 10)] : []), stext(x + BW / 2, y + 27, s.id, 'title', 'middle')));
+  }
+  board.append(svg('circle', { cx: 18, cy: 46, r: 6, fill: '#aab5d1' }), spath('M24 46 H38', 'edge', full), svg('circle', { cx: 145, cy: 175, r: 4, fill: '#aab5d1' }), spath('M145 179 V188', 'edge', full));
+  const routes = {
+    'target.exists': ['M210 46 H438', 325, 46], 'target.free': ['M125 68 V140', 125, 104], 'copy.failed': ['M254 250 C340 250 360 262 438 262', 348, 254],
+    'data.copied': ['M147 234 V288', 147, 261], 'transcript.written': ['M147 334 V418', 147, 384], retry: ['M525 240 C525 130 330 130 212 62', 440, 150],
+    'pane.opened': ['M125 464 V528', 125, 497], 'pane.failed': ['M210 442 C360 442 525 460 525 528', 410, 448],
+  };
+  const labels = [];
+  for (const move of allMoves) {
+    const [d, tx, ty] = routes[move.event];
+    const g = sg('node' + (selected === move.event ? ' hot' : ''), spath(d, 'edge', full), svg('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': 14 }));
+    const l = sg('node' + (selected === move.event ? ' sel' : ''), srect(tx - (move.event.length * 3.2 + 8), ty - 10, move.event.length * 6.4 + 16, 19, 'box', 6), stext(tx, ty + 4, move.event, 'lbl', 'middle'));
+    if (onPick) for (const node of [g, l]) node.addEventListener('click', () => onPick(move.event));
+    board.append(g);
+    labels.push(l);
+  }
+  board.append(...labels);
+  host.replaceChildren(board);
+}
+
+/** The SCXML as lines, each knowing which transition it writes, if any. */
+function scxmlLines() {
+  const lines = [
+    { text: '<scxml xmlns="http://www.w3.org/2005/07/scxml"' }, { text: '       xmlns:cp="urn:cockpit:diagram"' }, { text: '       version="1.0" initial="checking">' }, { text: '' },
+  ];
+  const write = (s, pad) => {
+    if (s.final) { lines.push({ text: `${pad}<final id="${s.id}"/>` }); return; }
+    lines.push({ text: `${pad}<state id="${s.id}"${s.initial ? ` initial="${s.initial}"` : ''}>` });
+    if (s.note) lines.push({ text: `${pad}  <!-- ${s.note} -->` });
+    for (const [event, target, code] of s.on || []) {
+      const head = `${pad}  <transition event="${event}" target="${target}"`;
+      if (code) lines.push({ text: head, move: event }, { text: `${pad}              cp:code="${code}" cp:review="draft"/>`, move: event });
+      else lines.push({ text: `${head}/>`, move: event });
+    }
+    for (const child of s.states || []) write(child, `${pad}  `);
+    lines.push({ text: `${pad}</state>` });
+  };
+  for (const s of MACHINE) write(s, '  ');
+  lines.push({ text: '</scxml>' });
+  return lines;
+}
+/** Mermaid cannot draw a line from a step inside a group to a state outside
+ *  it, so the group gets an end of its own and the line leaves the group. */
+function mermaidStates() {
+  const out = ['stateDiagram-v2', '    [*] --> checking'];
+  const inner = new Set(MACHINE.find((s) => s.id === 'copying').states.map((s) => s.id));
+  const later = [];
+  out.push('    state copying {', '        [*] --> data');
+  for (const m of allMoves.filter((x) => inner.has(x.from))) {
+    if (inner.has(m.target)) out.push(`        ${m.from} --> ${m.target} : ${m.event}`);
+    else { out.push(`        ${m.from} --> [*] : ${m.event}`); later.push(`    copying --> ${m.target}`); }
+  }
+  out.push('    }', ...later);
+  for (const m of allMoves.filter((x) => !inner.has(x.from))) out.push(`    ${m.from} --> ${m.target} : ${m.event}`);
+  for (const s of MACHINE.filter((x) => x.final)) out.push(`    ${s.id} --> [*]`);
+  return out.join('\n');
+}
+function highlight(text) {
+  const parts = text.split(/(<!--.*?-->|"[^"]*"|<\/?[\w:]+|\/>|>|[\w:]+(?==))/);
+  return parts.filter(Boolean).map((p) => el('span', { class: p.startsWith('<!--') ? 'cm' : p.startsWith('"') ? 'st2' : /^<\/?|^\/?>$/.test(p) ? 'tg' : /^[\w:]+$/.test(p) ? 'at' : '' }, p));
+}
+function drawXml() {
+  const pick = (event) => { xmlView.sel = event; drawXml(); };
+  drawStateTree($('xml-canvas'), { selected: xmlView.sel, onPick: pick });
+  $('xml-format').replaceChildren(...[['scxml', 'SCXML (saved file)'], ['mermaid', 'Mermaid (export)']].map(([key, name]) => el('button', { class: xmlView.format === key ? 'on' : '', onclick: () => { xmlView.format = key; drawXml(); } }, name)));
+  const move = allMoves.find((m) => m.event === xmlView.sel);
+  if (xmlView.format === 'scxml') {
+    $('xml-body').replaceChildren(el('div', { class: 'xml' }, ...scxmlLines().map((line) => {
+      const row = el('div', { class: (line.move ? 'link' : '') + (line.move === xmlView.sel ? ' sel' : '') }, ...highlight(line.text));
+      if (line.move) row.addEventListener('click', () => pick(line.move));
+      return row;
+    })));
+  } else {
+    $('xml-body').replaceChildren(el('div', { class: 'md' }, el('div', { class: 'mark' }, '%% Not the same in one place: transcript.written leaves from “copying” here,\n%% and its name stays inside the group. Code links and review marks are dropped.'), el('div', {}, mermaidStates())));
+  }
+  $('xml-note').textContent = `${move.from} → ${move.target} on ${move.event}${move.from === 'copying' ? ' · leaves “copying” from whichever step is running' : ''}${move.code ? ` · ${move.code} · draft` : ''}`;
+}
+
+// #map, #map-loops, #map-sel-session, #uml-class, #docs-handoff, #xml, #states, #rules
+const [first, second, third] = location.hash.slice(1).split('-');
+if (first === 'map') { if (second === 'sel') map.sel = third; else if (second) map.lens = second; }
+if (first === 'uml' && second) uml.kind = second;
+if (first === 'docs' && second) { docs.page = second; docs.checked = third === 'check'; docs.source = third === 'source'; }
+show(['map', 'uml', 'docs', 'states', 'xml', 'rules'].includes(first) ? first : 'map');
+</script>
+</body>
+</html>
