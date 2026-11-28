@@ -696,6 +696,7 @@ async function palette() {
     const focused = state.panes.get(state.focus);
     const actions = [
       ['i-plus', 'New pane', () => newPane()], ['i-clock', 'All sessions', showSessions], ['i-branch', 'Branches and diffs', showBranches], ['i-user', 'Add account', addAccount],
+      ['i-map', 'Repository map', () => showMap()], ['i-doc', 'Architecture docs', showDocs], ['i-rule', 'Rules and tests', () => showRules()],
       ['i-tree', 'Prompt tree', () => showTree()], ['i-book', 'Memory and notes', showMemory], ['i-gear', 'Settings', showSettings],
       ['i-swap', 'Hand off the current pane', () => handOffPane(focused)], ['i-moon', 'Switch wallpaper', toggleNight], ['i-dock', 'Show or hide the dock', () => setDock(!document.body.classList.contains('no-dock'))],
     ].filter(([, title]) => match(title)).map(([name, title, action]) => ({ group: 'Actions', lead: icon(name), title, run: action }));
@@ -796,6 +797,9 @@ function drawSide() {
     h('h4', {}, 'Library'), link('i-term', 'Workspace', () => { state.screen = 'workspace'; render(); focusTerminal(); }, state.screen === 'workspace' && !panes.length), link('i-clock', 'Sessions', showSessions, state.screen === 'sessions' || state.screen === 'editor'),
     link('i-branch', 'Branches', showBranches, state.screen === 'branches'),
     link('i-tree', 'Prompt tree', () => showTree(), state.screen === 'tree'),
+    link('i-map', 'Map', () => showMap(), state.screen === 'codemap'),
+    link('i-doc', 'Docs', showDocs, state.screen === 'archdocs'),
+    link('i-rule', 'Rules', () => showRules(), state.screen === 'rulescreen'),
     link('i-book', side.dataset.dirty === 'true' ? 'Memory & notes •' : 'Memory & notes', showMemory, state.screen === 'memory'),
     link('i-gear', 'Settings', showSettings, state.screen === 'settings'));
 }
@@ -853,6 +857,9 @@ function render() {
   $('branches').hidden = state.screen !== 'branches';
   $('tree').hidden = state.screen !== 'tree';
   $('editor').hidden = state.screen !== 'editor';
+  $('codemap').hidden = state.screen !== 'codemap';
+  $('archdocs').hidden = state.screen !== 'archdocs';
+  $('rulescreen').hidden = state.screen !== 'rulescreen';
   $('memory').hidden = state.screen !== 'memory';
   $('settings').hidden = state.screen !== 'settings';
   $('tiles').hidden = away || !tiled.length;
@@ -970,6 +977,9 @@ async function start() {
     else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); newPane(); }
     else if (e.key === 'F5' && state.screen === 'branches') { e.preventDefault(); loadBranches(true); }
     else if (e.key === 'F5' && state.screen === 'tree') { e.preventDefault(); loadTree(false); }
+    else if (e.key === 'F5' && state.screen === 'codemap') { e.preventDefault(); loadMap(); }
+    else if (e.key === 'F5' && state.screen === 'archdocs') { e.preventDefault(); loadDocs(); }
+    else if (e.key === 'F5' && state.screen === 'rulescreen') { e.preventDefault(); loadRules(); }
     else if (e.ctrlKey && k === 's' && state.screen === 'editor' && !state.layer) { e.preventDefault(); saveTranscript(false); }
   }, true);
   await appWindow.onCloseRequested(async (event) => {

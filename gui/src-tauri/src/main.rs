@@ -4,6 +4,7 @@
 mod data;
 mod editing;
 mod host;
+mod visual;
 
 use claude_cockpit::manage;
 
@@ -11,7 +12,7 @@ use host::{Host, OpenSpec, PaneInfo, Shared, Tick, View};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 /// Errors reach the page as text.
 type Answer<T> = Result<T, String>;
@@ -292,18 +293,25 @@ fn main() {
     tauri::Builder::default()
         .manage(shared)
         .manage(editing::Editing::default())
+        .manage(visual::Running::default())
         .invoke_handler(tauri::generate_handler![
             about, accounts, agents, add_account, copy_session, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
             saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down,
             editing::editor_open, editing::editor_close, editing::editor_match, editing::editor_block, editing::editor_edit, editing::editor_delete_info,
             editing::editor_delete, editing::editor_cut_info, editing::editor_cut, editing::editor_fork, editing::editor_undo, editing::editor_save,
-            editing::sync_items, editing::sync_accounts
+            editing::sync_items, editing::sync_accounts,
+            visual::map_scan, visual::map_changes, visual::docs_plan, visual::docs_write, visual::rules_report, visual::rules_put, visual::rules_delete,
+            visual::rules_review, visual::rules_approve, visual::rules_run, visual::rules_running, visual::rules_cancel
         ])
         .build(tauri::generate_context!())
         .expect("could not start the window")
-        .run(move |_, event| {
+        .run(move |app, event| {
             // However the app ends, no pane's program is left running.
             if matches!(event, tauri::RunEvent::Exit) {
+                // Nor a rule's test: give it a moment to be ended.
+                if app.state::<visual::Running>().stop() {
+                    std::thread::sleep(Duration::from_millis(1500));
+                }
                 if let Ok(mut host) = on_exit.lock() {
                     host.shut_down(None);
                 }

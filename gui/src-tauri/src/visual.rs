@@ -1,0 +1,149 @@
+//! Commands for the Map, Docs and Rules screens. The work is cpit's own
+//! (`repomap`, `archdocs`, `rules`); all of it reads the checkout holding the
+//! folder asked about.
+
+use claude_cockpit::{archdocs, repomap, rules};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::State;
+
+type Answer<T> = Result<T, String>;
+
+fn text<T>(result: anyhow::Result<T>) -> Answer<T> {
+    result.map_err(|e| format!("{e:#}"))
+}
+
+fn root(dir: &str) -> Answer<PathBuf> {
+    text(repomap::root_of(Path::new(dir)))
+}
+
+#[derive(Serialize)]
+pub struct Mapped {
+    map: repomap::RepoMap,
+    changes: repomap::Changes,
+}
+
+#[tauri::command(async)]
+pub fn map_scan(dir: String) -> Answer<Mapped> {
+    let root = root(&dir)?;
+    Ok(Mapped { map: text(repomap::scan(&root))?, changes: text(repomap::changes(&root))? })
+}
+
+/// Only what the checkouts changed: cheap enough to ask while the screen is up.
+#[tauri::command(async)]
+pub fn map_changes(dir: String) -> Answer<repomap::Changes> {
+    text(repomap::changes(&root(&dir)?))
+}
+
+#[derive(Serialize)]
+pub struct Planned {
+    root: String,
+    pages: Vec<archdocs::Page>,
+}
+
+fn plan(dir: &str) -> Answer<(PathBuf, Vec<archdocs::Page>)> {
+    let root = root(dir)?;
+    let map = text(repomap::scan(&root))?;
+    let pages = text(archdocs::plan(&root, &map))?;
+    Ok((root, pages))
+}
+
+#[tauri::command(async)]
+pub fn docs_plan(dir: String) -> Answer<Planned> {
+    let (root, pages) = plan(&dir)?;
+    Ok(Planned { root: root.display().to_string(), pages })
+}
+
+#[derive(Deserialize)]
+pub struct Seen {
+    path: String,
+    proposed: String,
+}
+
+/// Writes the pages the person was shown, as they were shown: a page whose new
+/// text has since become different is not written.
+#[tauri::command(async)]
+pub fn docs_write(dir: String, seen: Vec<Seen>) -> Answer<Vec<String>> {
+    let (root, pages) = plan(&dir)?;
+    for shown in &seen {
+        if !pages.iter().any(|p| p.path == shown.path && p.proposed.as_deref() == Some(shown.proposed.as_str())) {
+            return Err(format!("{} changed since you looked, so nothing was written. Look again.", shown.path));
+        }
+    }
+    let chosen: Vec<archdocs::Page> = pages.into_iter().filter(|p| seen.iter().any(|s| s.path == p.path)).collect();
+    text(archdocs::write(&root, &chosen))
+}
+
+#[tauri::command(async)]
+pub fn rules_report(dir: String) -> Answer<rules::Report> {
+    text(rules::report(&root(&dir)?))
+}
+
+#[tauri::command(async)]
+pub fn rules_put(dir: String, rule: rules::Rule) -> Answer<()> {
+    text(rules::put(&root(&dir)?, rule))
+}
+
+#[tauri::command(async)]
+pub fn rules_delete(dir: String, id: String) -> Answer<()> {
+    text(rules::delete(&root(&dir)?, &id))
+}
+
+#[tauri::command(async)]
+pub fn rules_review(dir: String, id: String, seen: BTreeMap<String, Option<String>>) -> Answer<()> {
+    text(rules::mark_reviewed(&root(&dir)?, &id, &seen))
+}
+
+#[tauri::command(async)]
+pub fn rules_approve(dir: String, id: String, command: String) -> Answer<()> {
+    text(rules::approve(&root(&dir)?, &id, &command))
+}
+
+/// The one test running, if any: its checkout, rule, and the switch that stops
+/// it.
+#[derive(Default)]
+pub struct Running(Mutex<Option<(String, String, Arc<AtomicBool>)>>);
+
+impl Running {
+    /// Stops the test that is running; used when the app closes too.
+    pub fn stop(&self) -> bool {
+        let slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        slot.as_ref().map(|(_, _, cancel)| cancel.store(true, Ordering::SeqCst)).is_some()
+    }
+}
+
+#[derive(Serialize)]
+pub struct Active {
+    root: String,
+    id: String,
+}
+
+#[tauri::command]
+pub fn rules_running(running: State<'_, Running>) -> Option<Active> {
+    let slot = running.0.lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_ref().map(|(root, id, _)| Active { root: root.clone(), id: id.clone() })
+}
+
+#[tauri::command]
+pub fn rules_cancel(running: State<'_, Running>) {
+    running.stop();
+}
+
+#[tauri::command(async)]
+pub fn rules_run(dir: String, id: String, running: State<'_, Running>) -> Answer<rules::Evidence> {
+    let root = root(&dir)?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = running.0.lock().map_err(|_| "the test runner is unavailable".to_string())?;
+        if slot.is_some() {
+            return Err("a test is already running; wait for it or cancel it".to_string());
+        }
+        *slot = Some((root.display().to_string(), id.clone(), cancel.clone()));
+    }
+    let result = text(rules::run(&root, &id, rules::TIMEOUT, &cancel));
+    *running.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    result
+}
