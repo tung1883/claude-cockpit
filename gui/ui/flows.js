@@ -30,11 +30,14 @@ async function loadFlows(quiet) {
   const mine = ++flowScreen.request;
   const dir = viz.dir;
   if (!quiet) $('fl-list').replaceChildren(h('div', { class: 'ph' }, 'Reading the processes…'));
-  const [data, changes] = await Promise.all([
+  const [data, changes, checking] = await Promise.all([
     invoke('flows_list', { dir }).catch((error) => ({ error: String(error) })),
     quiet ? null : invoke('map_changes', { dir }).catch(() => null),
+    invoke('models_running').catch(() => null),
   ]);
   if (mine !== flowScreen.request) return;
+  const checkingChanged = JSON.stringify(checking) !== JSON.stringify(flowScreen.checking);
+  flowScreen.checking = checking;
   if (changes) viz.checkouts = changes.checkouts;
   fillPicker('fl-folder');
   $('fl-new').disabled = !!data.error;
@@ -59,7 +62,7 @@ function drawFlowScreen() {
   const need = flows.filter((f) => !['reviewed', 'draft'].includes(f.status)).length;
   $('fl-sub').textContent = flows.length ? (need ? `${need} of ${flows.length} need you` : plural1(flows.length, 'process page')) : '';
   $('fl-list').replaceChildren(...(flows.length ? flows.map((f) => h('button', { class: 'row vz-rule' + (f.name === flowScreen.selected ? ' sel' : ''), onclick: () => { if (f.name !== flowScreen.selected) { flowScreen.selected = f.name; flowScreen.step = null; } drawFlowScreen(); } },
-    h('span', { class: 'grow' }, h('b', {}, f.title), h('small', {}, `${f.name}.md`)), flowChip(f.status)))
+    h('span', { class: 'grow' }, h('b', {}, f.title), h('small', {}, `${f.name}.md`)), modelFails(f) ? h('i', { class: 'ev bad' }, 'model fails') : null, flowChip(f.status)))
     : [h('div', { class: 'ph' }, 'No processes yet. Start one for something that goes through steps and can fail, such as a handoff or signing in.')]));
   drawFlow();
 }
@@ -75,8 +78,8 @@ function drawFlow() {
   const kept = root.querySelector('.vz-body');
   const scrolled = kept && root.dataset.shows === `${flow.name} ${flowScreen.view}` ? [kept.scrollLeft, kept.scrollTop] : null;
   root.dataset.shows = `${flow.name} ${flowScreen.view}`;
-  const tabs = h('div', { class: 'seg' }, ...[['diagram', 'Diagram'], ['code', `Linked code (${flow.links.length})`], ['page', 'Page']].map(([key, name]) => h('button', { class: flowScreen.view === key ? 'on' : '', onclick: () => { flowScreen.view = key; drawFlow(); } }, name)));
-  const body = h('div', { class: 'vz-body' }, flowScreen.view === 'diagram' ? flowDiagramView(flow) : flowScreen.view === 'code' ? flowCodeView(flow.links) : h('div', { class: 'code vz-md' }, ...flow.text.split('\n').slice(0, 3000).map((line) => h('div', {}, line || ' '))));
+  const tabs = h('div', { class: 'seg' }, ...[['diagram', 'Diagram'], ['code', `Linked code (${flow.links.length})`], ['model', flow.checks.length ? `Model (${flow.checks.length})` : 'Model'], ['page', 'Page']].map(([key, name]) => h('button', { class: flowScreen.view === key ? 'on' : '', onclick: () => { flowScreen.view = key; drawFlow(); } }, name)));
+  const body = h('div', { class: 'vz-body' }, flowScreen.view === 'diagram' ? flowDiagramView(flow) : flowScreen.view === 'code' ? flowCodeView(flow.links) : flowScreen.view === 'model' ? flowModelView(flow) : h('div', { class: 'code vz-md' }, ...flow.text.split('\n').slice(0, 3000).map((line) => h('div', {}, line || ' '))));
   const why = flow.why.length ? h('p', {}, flow.why.slice(0, 6).join(' · ')) : null;
   root.replaceChildren(
     h('div', { class: 'wt' }, h('b', {}, flow.title), flowChip(flow.status), h('span', { style: { 'margin-left': 'auto' } }), tabs),

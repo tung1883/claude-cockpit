@@ -294,6 +294,7 @@ fn main() {
         .manage(shared)
         .manage(editing::Editing::default())
         .manage(visual::Running::default())
+        .manage(visual::Checking::default())
         .invoke_handler(tauri::generate_handler![
             about, accounts, agents, add_account, copy_session, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
             saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down,
@@ -309,8 +310,9 @@ fn main() {
         .run(move |app, event| {
             // However the app ends, no pane's program is left running.
             if matches!(event, tauri::RunEvent::Exit) {
-                // Nor a rule's test: give it a moment to be ended.
-                if app.state::<visual::Running>().stop() {
+                // Nor a rule's test or a model check: give them a moment to end.
+                let tested = app.state::<visual::Running>().stop();
+                if app.state::<visual::Checking>().stop() || tested {
                     std::thread::sleep(Duration::from_millis(1500));
                 }
                 if let Ok(mut host) = on_exit.lock() {

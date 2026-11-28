@@ -324,6 +324,10 @@ pub struct Flow {
     pub links: Vec<Link>,
     /// Steps that name no code: nothing will flag them.
     pub unlinked_steps: usize,
+    /// Models of the process, to check with Quint (see `models`).
+    pub models: Vec<crate::models::ModelRef>,
+    /// Lines meant to name a model that could not be read.
+    pub model_problems: Vec<String>,
     pub status: Status,
     pub why: Vec<String>,
 }
@@ -416,9 +420,12 @@ fn describe(root: &Path, name: &str, text: String) -> Flow {
         diagram_hash: String::new(),
         links: Vec::new(),
         unlinked_steps: 0,
+        models: Vec::new(),
+        model_problems: Vec::new(),
         status: Status::Broken,
         why: Vec::new(),
     };
+    (flow.models, flow.model_problems) = crate::models::refs_in(&unix);
     let blocks = match mermaid_blocks(&unix) {
         Ok(blocks) => blocks,
         Err(e) => {

@@ -1,8 +1,8 @@
-//! Commands for the Map, Docs and Rules screens. The work is cpit's own
+//! Commands for the Map, Docs, Rules and Processes screens. The work is cpit's own
 //! (`repomap`, `archdocs`, `rules`); all of it reads the checkout holding the
 //! folder asked about.
 
-use claude_cockpit::{archdocs, flows, repomap, rules};
+use claude_cockpit::{archdocs, flows, models, repomap, rules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -137,6 +137,60 @@ pub fn flows_save(dir: String, name: String, body: String, version: String) -> A
 #[tauri::command(async)]
 pub fn flows_review(dir: String, name: String, diagram_hash: String, seen: BTreeMap<String, Option<String>>) -> Answer<()> {
     text(flows::mark_reviewed(&root(&dir)?, &name, &diagram_hash, &seen))
+}
+
+/// What checking a model needs, and what this computer has.
+#[tauri::command(async)]
+pub fn models_tools() -> models::Tools {
+    models::tools()
+}
+
+/// The one model check (or Quint's installation) running, apart from tests.
+#[derive(Default)]
+pub struct Checking(Running);
+
+impl Checking {
+    pub fn stop(&self) -> bool {
+        self.0.stop()
+    }
+}
+
+/// Runs `work` in `slot`, as `id` of `root`, unless something already is.
+fn in_slot<T>(slot: &Running, root: &Path, id: &str, work: impl FnOnce(&AtomicBool) -> anyhow::Result<T>) -> Answer<T> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut held = slot.0.lock().map_err(|_| "the runner is unavailable".to_string())?;
+        if held.is_some() {
+            return Err("a check is already running; wait for it or cancel it".to_string());
+        }
+        *held = Some((root.display().to_string(), id.to_string(), cancel.clone()));
+    }
+    let result = text(work(&cancel));
+    *slot.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    result
+}
+
+#[tauri::command(async)]
+pub fn models_install(checking: State<'_, Checking>) -> Answer<()> {
+    in_slot(&checking.0, Path::new(""), "install", models::install)
+}
+
+#[tauri::command(async)]
+pub fn models_check(dir: String, model: models::ModelRef, checking: State<'_, Checking>) -> Answer<models::Check> {
+    let root = root(&dir)?;
+    let id = format!("{} {} {}", model.path, model.main, model.invariant);
+    in_slot(&checking.0, &root, &id, |cancel| models::check(&root, &model, models::TIMEOUT, cancel))
+}
+
+#[tauri::command]
+pub fn models_running(checking: State<'_, Checking>) -> Option<Active> {
+    let slot = checking.0 .0.lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_ref().map(|(root, id, _)| Active { root: root.clone(), id: id.clone() })
+}
+
+#[tauri::command]
+pub fn models_cancel(checking: State<'_, Checking>) {
+    checking.stop();
 }
 
 /// The one test running, if any: its checkout, rule, and the switch that stops

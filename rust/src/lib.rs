@@ -20,6 +20,7 @@ pub mod notify;
 pub mod osc7501;
 pub mod layout;
 pub mod panels;
+pub mod models;
 pub mod paths;
 pub mod pyjava;
 pub mod open;

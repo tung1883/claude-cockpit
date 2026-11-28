@@ -238,6 +238,21 @@ app's Processes screen does. `cpit docs check` then reports it when the linked
 code or the diagram changes, and when a link leads nowhere. Nothing checks that
 a diagram is right, and steps without a link are not watched.
 
+**Models.** A process page can name a [Quint](https://quint-lang.org) model of
+itself, in a comment GitHub does not show:
+
+```
+<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->
+```
+
+The Processes screen's Model tab then has **Check model**, which tries every
+reachable state of the model for one where the invariant is false, and shows
+the steps to it if there is one. It needs Node and Java 17 or newer; the first
+check asks before installing Quint into cpit's data folder, and Quint then
+downloads its model checker into `~/.quint`. A result says which version of the
+model it is about. A model describes the code: that it holds says nothing about
+code it leaves out. See `docs/models/README.md`.
+
 ## Panes: opening (cpit)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.

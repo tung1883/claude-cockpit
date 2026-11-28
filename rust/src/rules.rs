@@ -310,7 +310,7 @@ struct Local {
 }
 
 /// cpit's data folder; tests never touch the real one.
-fn data_root() -> PathBuf {
+pub(crate) fn data_root() -> PathBuf {
     if cfg!(test) {
         std::env::temp_dir().join(format!("cockpit-rules-data-{}", std::process::id()))
     } else {
@@ -321,6 +321,12 @@ fn data_root() -> PathBuf {
 /// Where this computer keeps what it knows about the repository's rules. All
 /// its checkouts share the file.
 fn local_path(root: &Path) -> Result<PathBuf> {
+    repo_file(root, "rules")
+}
+
+/// This computer's file about the repository at `root`, in `folder` of
+/// cpit's data. All the repository's checkouts share it.
+pub(crate) fn repo_file(root: &Path, folder: &str) -> Result<PathBuf> {
     let common = crate::gitview::stdout(root, &["rev-parse", "--git-common-dir"])?;
     let common = PathBuf::from(common.trim());
     let common = if common.is_absolute() { common } else { root.join(common) };
@@ -329,7 +335,7 @@ fn local_path(root: &Path) -> Result<PathBuf> {
     if cfg!(windows) {
         text = text.to_lowercase();
     }
-    Ok(data_root().join("rules").join(format!("{}.json", hex(&Sha1::digest(text.as_bytes())))))
+    Ok(data_root().join(folder).join(format!("{}.json", hex(&Sha1::digest(text.as_bytes())))))
 }
 
 fn local_load(path: &Path) -> Local {
@@ -419,17 +425,27 @@ fn keep_end(buffer: &Mutex<Vec<u8>>, chunk: &[u8]) {
 }
 
 /// What was printed, without colour codes, as its last lines.
+#[cfg(test)]
 fn tail(bytes: &[u8]) -> String {
+    tail_of(bytes, OUTPUT_LINES)
+}
+
+fn tail_of(bytes: &[u8], most: usize) -> String {
     let text = String::from_utf8_lossy(bytes);
     let plain = regex::Regex::new(r"\x1b\[[0-9;?]*[A-Za-z]").expect("a fixed pattern").replace_all(&text, "").replace('\r', "");
     let lines: Vec<&str> = plain.lines().collect();
-    lines[lines.len().saturating_sub(OUTPUT_LINES)..].join("\n")
+    lines[lines.len().saturating_sub(most)..].join("\n")
 }
 
 fn execute(root: &Path, command: &str, timeout: Duration, cancel: &AtomicBool) -> Result<(Outcome, Option<i32>, String)> {
-    let mut cmd = shell(command);
+    run_child(shell(command), root, timeout, cancel, OUTPUT_LINES)
+}
+
+/// Runs `cmd` in `dir` until it ends, `timeout` passes or `cancel` is set,
+/// and returns how it ended and the last `lines` it printed.
+pub(crate) fn run_child(mut cmd: Command, dir: &Path, timeout: Duration, cancel: &AtomicBool, lines: usize) -> Result<(Outcome, Option<i32>, String)> {
     crate::launch::without_markers(&mut cmd);
-    let mut child = cmd.current_dir(root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().context("could not start the command")?;
+    let mut child = cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().context("could not start the command")?;
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let (done, finished) = std::sync::mpsc::channel();
     let streams: [Option<Box<dyn Read + Send>>; 2] = [child.stdout.take().map(|s| Box::new(s) as _), child.stderr.take().map(|s| Box::new(s) as _)];
@@ -462,7 +478,7 @@ fn execute(root: &Path, command: &str, timeout: Duration, cancel: &AtomicBool) -
             break;
         }
     }
-    let output = tail(&buffer.lock().unwrap_or_else(|e| e.into_inner()));
+    let output = tail_of(&buffer.lock().unwrap_or_else(|e| e.into_inner()), lines);
     Ok((outcome, exit, output))
 }
 
