@@ -108,7 +108,7 @@ pub fn copy_session(from: &str, to: &str, id: &str) -> Result<usize> {
     if !agent::of(from).can_hand_off() || !agent::of(to).can_hand_off() {
         return Err(anyhow!("handing off is only available between Claude Code accounts"));
     }
-    Ok(claude_cockpit::handoff::copy_session(from, to, id)?.2)
+    Ok(claude_cockpit::handoff::copy_session(from, to, id)?.stripped)
 }
 
 #[derive(Serialize)]

@@ -50,9 +50,8 @@ pub fn clone_file(file: &std::path::Path) -> std::io::Result<String> {
     let id = uuid::Uuid::new_v4().to_string();
     let copy = file.with_file_name(format!("{id}.jsonl"));
     let text = fs::read_to_string(file)?;
-    let text = crate::sessiondata::bring_along(file, &copy, text, crate::sessiondata::Part::Whole, |t| t)?;
-    // Last, so a clone that is there is a whole one.
-    fs::write(&copy, text)?;
+    let (text, made) = crate::sessiondata::bring_along(file, &copy, text, crate::sessiondata::Part::Whole, |t| t)?;
+    made.write_transcript(&copy, &text)?;
     crate::layout::invalidate_stats();
     Ok(id)
 }

@@ -1082,9 +1082,8 @@ impl State {
         let new_id = uuid::Uuid::new_v4().to_string();
         let dest = self.file.with_file_name(format!("{new_id}.jsonl"));
         let kept: String = doc.iter().map(|l| l.out() + "\n").collect();
-        let kept = crate::sessiondata::bring_along(&self.file, &dest, kept, crate::sessiondata::Part::Cut, |t| t)?;
-        // Last, so a fork that is there is a whole one.
-        std::fs::write(&dest, kept)?;
+        let (kept, made) = crate::sessiondata::bring_along(&self.file, &dest, kept, crate::sessiondata::Part::Cut, |t| t)?;
+        made.write_transcript(&dest, &kept)?;
         layout::invalidate_stats();
         Ok(new_id)
     }

@@ -1643,10 +1643,11 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
         return Ok(Some("need a second Claude account to hand off into".to_string()));
     }
     let Some(to) = crate::pick_handoff_target(profiles, mark, &from)? else { return Ok(None) };
-    let (copy, stripped) = match handoff::copy_session(&from, &to, &id) {
-        Ok((_, copy, stripped)) => (copy, stripped),
+    let copied = match handoff::copy_session(&from, &to, &id) {
+        Ok(copied) => copied,
         Err(e) => return Ok(Some(format!("handoff failed: {e}"))),
     };
+    let (copy, stripped) = (copied.target.clone(), copied.stripped);
     // Claude finds a session by the folder it started in.
     let place = old.meta.worktree.as_ref().map_or(&old.meta.project, |w| &w.path);
     let dir = sessions::started_folder(&copy)
@@ -1657,8 +1658,9 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
     let mut new = match spawn_claude_pane(&to, &dir, &Start::Resume(id), cols, rows) {
         Ok(pane) => pane,
         Err(e) => {
-            // Left behind, the copy would block the next attempt.
-            let _ = std::fs::remove_file(&copy);
+            // Left behind, the copy would block the next attempt, and leave
+            // the other account holding part of a session.
+            copied.undo();
             return Ok(Some(format!("handoff failed: {e}")));
         }
     };

@@ -263,18 +263,17 @@ pub fn branch_file_at(agent: Agent, file: &Path, old: &str, node: &str, cut: Cut
     if dest.exists() {
         bail!("{} already exists", dest.display());
     }
-    let mut text = lines.join("\n") + "\n";
-    if agent == Agent::Claude {
-        text = crate::sessiondata::bring_along(file, &dest, text, crate::sessiondata::Part::Cut, |t| t)?;
-    }
+    let text = lines.join("\n") + "\n";
+    let (text, made) = match agent {
+        Agent::Claude => crate::sessiondata::bring_along(file, &dest, text, crate::sessiondata::Part::Cut, |t| t)?,
+        _ => (text, crate::sessiondata::Made::default()),
+    };
     // The session appears whole or not at all.
-    let partial = dest.with_extension("jsonl.partial");
-    let written = std::fs::write(&partial, text).and_then(|()| std::fs::rename(&partial, &dest));
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&partial);
+    let made = made.write_transcript(&dest, &text)?;
+    if let Err(e) = link(&dest, file) {
+        made.undo();
         return Err(e.into());
     }
-    link(&dest, file)?;
     crate::layout::invalidate_stats();
     Ok((new, dest))
 }

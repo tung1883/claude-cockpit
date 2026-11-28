@@ -632,7 +632,8 @@ pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key:
         let fallback = pane.worktree.as_ref().map_or_else(|| pane.project.clone(), |w| w.path.clone());
         (pane.account.clone(), id, spec, fallback)
     };
-    let (_, copy, stripped) = handoff::copy_session(&from, &to, &id)?;
+    let copied = handoff::copy_session(&from, &to, &id)?;
+    let copy = copied.target.clone();
     // Claude finds a session by the folder it started in.
     let dir = sessions::started_folder(&copy)
         .map(|d| PathBuf::from(d.replace('/', std::path::MAIN_SEPARATOR_STR)))
@@ -644,11 +645,12 @@ pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key:
             if let Ok(mut host) = shared.lock() {
                 host.panes.remove(&key);
             }
-            Ok((info, stripped))
+            Ok((info, copied.stripped))
         }
         Err(e) => {
-            // Left behind, the copy would block the next attempt.
-            let _ = std::fs::remove_file(&copy);
+            // Left behind, the copy would block the next attempt, and leave
+            // the other account holding part of a session.
+            copied.undo();
             Err(e)
         }
     }

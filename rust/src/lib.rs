@@ -146,8 +146,8 @@ fn run_handoff(profiles: &[profiles::Profile], mark: i64, from: &str, session_id
 
     ui::home_clear();
     match handoff::copy_session(from, &target, session_id) {
-        Ok((_, _, stripped)) => {
-            println!("{}", ui::color::green(&format!("Copied session {session_id} to '{target}'{}.", strip_note(stripped))));
+        Ok(copied) => {
+            println!("{}", ui::color::green(&format!("Copied session {session_id} to '{target}'{}.", strip_note(copied.stripped))));
             let go = picker::prompt_line("Enter to resume it there now (anything else to skip): ")?;
             if matches!(go.as_deref(), Some("")) {
                 return Ok(Some(OpenRequest::resume(&target, session_id)));
@@ -650,8 +650,8 @@ fn offer_limit_handoff(profiles: &[profiles::Profile], mark: i64, name: &str) ->
     };
     ui::home_clear();
     match handoff::copy_session(name, &candidate, &latest.id) {
-        Ok((_, _, stripped)) => {
-            println!("{}", ui::color::green(&format!("Copied session {} to '{candidate}'{}.", latest.id, strip_note(stripped))));
+        Ok(copied) => {
+            println!("{}", ui::color::green(&format!("Copied session {} to '{candidate}'{}.", latest.id, strip_note(copied.stripped))));
             let go = picker::prompt_line("Enter to resume it there now (anything else to skip): ")?;
             if matches!(go.as_deref(), Some("")) {
                 return Ok(Some(OpenRequest::resume(&candidate, &latest.id)));
@@ -1399,8 +1399,8 @@ pub fn run() -> Result<()> {
             let to = args.get(3).cloned().unwrap_or_default();
             profiles::get_profile(&from)?;
             profiles::get_profile(&to)?;
-            handoff::copy_session(&from, &to, &session_id).map(|(_, _, stripped)| {
-                println!("Copied session {session_id} to '{to}'{}. Run: claude-cockpit run {to} --resume {session_id}", strip_note(stripped));
+            handoff::copy_session(&from, &to, &session_id).map(|copied| {
+                println!("Copied session {session_id} to '{to}'{}. Run: claude-cockpit run {to} --resume {session_id}", strip_note(copied.stripped));
             })
         }
         // The plugin's SessionStart hook (see workspace.rs).
