@@ -216,6 +216,12 @@ button.setting:hover{background:rgba(120,130,160,.14)}
 .ev.warn{background:rgba(255,180,84,.2);color:#ffc57a}
 .ev.bad{background:rgba(255,107,107,.22);color:#ff9a9d}
 .ev.end{background:var(--violet);color:#fff}
+/* The pale text above is for dark panels. By day the light ones are white. */
+body:not(.night) .light .ev:not(.end){background:rgba(100,112,150,.16);color:#3d4766}
+body:not(.night) .light .ev.good{background:rgba(24,160,105,.16);color:#0b6b45}
+body:not(.night) .light .ev.warn{background:rgba(224,138,20,.2);color:#7f4a00}
+body:not(.night) .light .ev.bad{background:rgba(214,55,62,.15);color:#a8161f}
+body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 .legend{display:flex;gap:4px 14px;padding:8px 14px;background:var(--bar);border-top:1px solid #232B3A;font-size:11px;color:#9AA6C0;flex:none;flex-wrap:wrap}
 .legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .legend .ev{width:9px;height:9px;padding:0;border-radius:50%}
@@ -262,10 +268,11 @@ button.setting:hover{background:rgba(120,130,160,.14)}
 #codemap{grid-template-columns:minmax(0,1fr) 340px}
 #archdocs{grid-template-columns:290px minmax(0,1fr)}
 #rulescreen{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
-#codemap .wt b,#archdocs .wt b,#rulescreen .wt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#codemap .wt,#archdocs .wt,#rulescreen .wt{flex-wrap:wrap;row-gap:6px;height:auto;min-height:36px;padding-top:5px;padding-bottom:5px}
-#codemap .wt>b,#archdocs .wt>b,#rulescreen .wt>b{flex:none;max-width:100%}
-#codemap .wt .seg button,#archdocs .wt .seg button{padding:3px 10px;font-size:11px;white-space:nowrap}
+#flows{grid-template-columns:290px minmax(0,1fr)}
+#codemap .wt b,#archdocs .wt b,#rulescreen .wt b,#flows .wt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#codemap .wt,#archdocs .wt,#rulescreen .wt,#flows .wt{flex-wrap:wrap;row-gap:6px;height:auto;min-height:36px;padding-top:5px;padding-bottom:5px}
+#codemap .wt>b,#archdocs .wt>b,#rulescreen .wt>b,#flows .wt>b{flex:none;max-width:100%}
+#codemap .wt .seg button,#archdocs .wt .seg button,#flows .wt .seg button{padding:3px 10px;font-size:11px;white-space:nowrap}
 .vz-body{flex:1;min-height:0;overflow:auto;position:relative}
 .vz-areas{position:relative;columns:240px auto;column-gap:22px;padding:14px;min-height:100%}
 .vz-areas svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:1}
@@ -322,6 +329,34 @@ button.setting:hover{background:rgba(120,130,160,.14)}
 .vz-prompt:hover{background:rgba(109,94,245,.2)}
 .vz-prompt b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vz-prompt small{display:block;font-size:10.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vz-uml .hit{cursor:pointer}
+.vz-uml .reach{fill:none;stroke:transparent;stroke-width:12}
+.vz-uml .edge.loose{stroke:#4a556f}
+.vz-uml .edge.stale{stroke:#ffb454;stroke-width:2}
+.vz-uml .hit:hover .edge{stroke:#aab5d1;stroke-width:2}
+.vz-uml .hit.picked .edge{stroke:#fff;stroke-width:2.6}
+.vz-uml .hit.picked text{fill:#fff;font-weight:800}
+.vz-uml .hit.picked .back{fill:#3b3f86}
+.vz-uml .dot{fill:#d8e0f0}
+.vz-uml .ring{fill:none;stroke:#d8e0f0;stroke-width:1.5}
+.vz-uml .life{stroke:#39435e}
+.vz-uml .frame{fill:none;stroke:#46537a;stroke-width:1}
+.vz-uml .note{fill:#3a3524;stroke:#7a6c3a}
+.vz-steps{margin-top:8px;display:flex;flex-direction:column;gap:3px}
+.vz-step>button{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:5px 9px;border-radius:9px;background:rgba(127,137,170,.12)}
+.vz-step>button:hover{background:rgba(109,94,245,.22)}
+.vz-step.sel>button{background:rgba(109,94,245,.45)}
+.vz-step>button em{font:700 10.5px var(--mono);font-style:normal;opacity:.65;min-width:18px}
+.vz-step>button span{flex:1;min-width:0}
+.vz-step>button b{display:block;font-size:12px;overflow-wrap:anywhere}
+.vz-step>button small{display:block;font-size:10.5px;opacity:.65}
+.vz-step>.muted,.vz-pad{padding:7px 9px;font-size:12px}
+.vz-codes{display:flex;flex-direction:column;gap:10px;padding:8px 2px}
+.vz-body>.vz-codes{padding:12px 14px}
+.vz-excerpt{margin-top:5px;max-height:300px;overflow:auto;background:#0a0e16;border-radius:10px;padding:7px 4px;font:500 11px/1.6 var(--mono);color:#d8e0f0}
+.vz-excerpt div{white-space:pre}
+.vz-excerpt em{display:inline-block;width:38px;margin-right:9px;text-align:right;font-style:normal;opacity:.35;user-select:none}
+.vz-editor{flex:1;min-height:0;resize:none;border:0;outline:0;padding:12px 14px;background:#0a0e16;color:#d8e0f0;font:500 12px/1.6 var(--mono);white-space:pre;overflow:auto}
 .vz-foot{padding:8px 13px;font-size:11px;opacity:.65;flex:none}
 .vz-md{font:500 11.5px/1.65 var(--mono)}
 .vz-md div{white-space:pre-wrap;overflow-wrap:anywhere;width:auto}
@@ -355,7 +390,7 @@ button.setting:hover{background:rgba(120,130,160,.14)}
 .vz-add{display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px}
 .vz-problem{color:#ff9a9d;opacity:1!important;font-weight:700}
 .vz-problem:empty{display:none}
-@media (max-width:1100px){#codemap{grid-template-columns:minmax(0,1fr) 250px}#archdocs{grid-template-columns:210px minmax(0,1fr)}#cm-sub,#rl-sub,#ad-why{display:none}.vz-add{grid-template-columns:1fr}}
+@media (max-width:1100px){#codemap{grid-template-columns:minmax(0,1fr) 250px}#archdocs,#flows{grid-template-columns:210px minmax(0,1fr)}#cm-sub,#rl-sub,#ad-why,#fl-sub{display:none}.vz-add{grid-template-columns:1fr}}
 
 /* dock */
 .dock{position:absolute;left:calc(260px + (100% - 272px)/2);transform:translateX(-50%);bottom:12px;height:68px;padding:0 14px;border-radius:26px;display:flex;align-items:center;gap:12px;background:var(--g2);box-shadow:0 16px 36px rgba(5,8,25,.35)}

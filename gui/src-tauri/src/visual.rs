@@ -2,7 +2,7 @@
 //! (`repomap`, `archdocs`, `rules`); all of it reads the checkout holding the
 //! folder asked about.
 
-use claude_cockpit::{archdocs, repomap, rules};
+use claude_cockpit::{archdocs, flows, repomap, rules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -100,6 +100,43 @@ pub fn rules_review(dir: String, id: String, seen: BTreeMap<String, Option<Strin
 #[tauri::command(async)]
 pub fn rules_approve(dir: String, id: String, command: String) -> Answer<()> {
     text(rules::approve(&root(&dir)?, &id, &command))
+}
+
+#[derive(Serialize)]
+pub struct Processes {
+    root: String,
+    flows: Vec<Process>,
+}
+
+#[derive(Serialize)]
+pub struct Process {
+    #[serde(flatten)]
+    flow: flows::Flow,
+    /// What to ask an agent for; the person decides whether to send it.
+    prompt: String,
+}
+
+#[tauri::command(async)]
+pub fn flows_list(dir: String) -> Answer<Processes> {
+    let root = root(&dir)?;
+    let found = text(flows::list(&root))?;
+    let flows = found.into_iter().map(|flow| Process { prompt: flows::agent_prompt(&flow), flow }).collect();
+    Ok(Processes { root: root.display().to_string(), flows })
+}
+
+#[tauri::command(async)]
+pub fn flows_create(dir: String, name: String, sequence: bool) -> Answer<String> {
+    text(flows::create(&root(&dir)?, &name, if sequence { flows::Kind::Sequence } else { flows::Kind::State }))
+}
+
+#[tauri::command(async)]
+pub fn flows_save(dir: String, name: String, body: String, version: String) -> Answer<()> {
+    text(flows::save(&root(&dir)?, &name, &body, &version))
+}
+
+#[tauri::command(async)]
+pub fn flows_review(dir: String, name: String, diagram_hash: String, seen: BTreeMap<String, Option<String>>) -> Answer<()> {
+    text(flows::mark_reviewed(&root(&dir)?, &name, &diagram_hash, &seen))
 }
 
 /// The one test running, if any: its checkout, rule, and the switch that stops

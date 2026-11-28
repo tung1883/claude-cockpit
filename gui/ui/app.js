@@ -696,7 +696,7 @@ async function palette() {
     const focused = state.panes.get(state.focus);
     const actions = [
       ['i-plus', 'New pane', () => newPane()], ['i-clock', 'All sessions', showSessions], ['i-branch', 'Branches and diffs', showBranches], ['i-user', 'Add account', addAccount],
-      ['i-map', 'Repository map', () => showMap()], ['i-doc', 'Architecture docs', showDocs], ['i-rule', 'Rules and tests', () => showRules()],
+      ['i-map', 'Repository map', () => showMap()], ['i-doc', 'Architecture docs', showDocs], ['i-rule', 'Rules and tests', () => showRules()], ['i-flow', 'Processes: state and sequence diagrams', showFlows],
       ['i-tree', 'Prompt tree', () => showTree()], ['i-book', 'Memory and notes', showMemory], ['i-gear', 'Settings', showSettings],
       ['i-swap', 'Hand off the current pane', () => handOffPane(focused)], ['i-moon', 'Switch wallpaper', toggleNight], ['i-dock', 'Show or hide the dock', () => setDock(!document.body.classList.contains('no-dock'))],
     ].filter(([, title]) => match(title)).map(([name, title, action]) => ({ group: 'Actions', lead: icon(name), title, run: action }));
@@ -800,6 +800,7 @@ function drawSide() {
     link('i-map', 'Map', () => showMap(), state.screen === 'codemap'),
     link('i-doc', 'Docs', showDocs, state.screen === 'archdocs'),
     link('i-rule', 'Rules', () => showRules(), state.screen === 'rulescreen'),
+    link('i-flow', 'Processes', showFlows, state.screen === 'flows'),
     link('i-book', side.dataset.dirty === 'true' ? 'Memory & notes •' : 'Memory & notes', showMemory, state.screen === 'memory'),
     link('i-gear', 'Settings', showSettings, state.screen === 'settings'));
 }
@@ -860,6 +861,7 @@ function render() {
   $('codemap').hidden = state.screen !== 'codemap';
   $('archdocs').hidden = state.screen !== 'archdocs';
   $('rulescreen').hidden = state.screen !== 'rulescreen';
+  $('flows').hidden = state.screen !== 'flows';
   $('memory').hidden = state.screen !== 'memory';
   $('settings').hidden = state.screen !== 'settings';
   $('tiles').hidden = away || !tiled.length;
@@ -980,6 +982,7 @@ async function start() {
     else if (e.key === 'F5' && state.screen === 'codemap') { e.preventDefault(); loadMap(); }
     else if (e.key === 'F5' && state.screen === 'archdocs') { e.preventDefault(); loadDocs(); }
     else if (e.key === 'F5' && state.screen === 'rulescreen') { e.preventDefault(); loadRules(); }
+    else if (e.key === 'F5' && state.screen === 'flows') { e.preventDefault(); loadFlows(); }
     else if (e.ctrlKey && k === 's' && state.screen === 'editor' && !state.layer) { e.preventDefault(); saveTranscript(false); }
   }, true);
   await appWindow.onCloseRequested(async (event) => {
