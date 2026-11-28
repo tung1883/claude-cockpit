@@ -74,6 +74,9 @@ struct Pane {
     notified_at: Option<std::time::Instant>,
     /// Same for sub-agent notifications.
     sub_notified_at: Option<std::time::Instant>,
+    /// Its program ended while its account was at its usage limit: it stays
+    /// so its session can be handed off (see `stays_after_exit`).
+    ended: bool,
 }
 
 /// How long after a Claude pane's last resize it gets a Ctrl+L (screen
@@ -457,7 +460,7 @@ fn spawn_pane_cmd(
         worktree: None,
         limited: false,
     };
-    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, agent: Agent::Claude, started: std::time::SystemTime::now(), track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None })
+    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, agent: Agent::Claude, started: std::time::SystemTime::now(), track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None, ended: false })
 }
 
 /// Appends `;<sgr color params>` for one colour to an SGR sequence being built.
@@ -1579,6 +1582,13 @@ fn name_pane(panes: &[Pane], pane: &mut Pane) {
     }
 }
 
+/// Whether a pane whose program just ended stays on screen instead of closing:
+/// only an agent session that can move to another account, whose own account
+/// is at its usage limit. Anything else ending is someone closing it.
+fn stays_after_exit(can_hand_off: bool, home: bool, has_session: bool, at_limit: bool) -> bool {
+    can_hand_off && !home && has_session && at_limit
+}
+
 /// How often the panes' accounts are checked for a usage limit.
 const QUOTA_EVERY: Duration = Duration::from_secs(5);
 
@@ -1631,7 +1641,7 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
     }
     let Some(id) = old.saved().session_id else { return Ok(Some("this pane has not reported its session".to_string())) };
     let mark = profiles.iter().position(|p| p.name == from).map_or(-1, |i| i as i64);
-    if old.meta.status == Status::Working {
+    if old.meta.status == Status::Working && !old.ended {
         let option = |label: &str, value: &str| picker::ListOption { label: label.into(), value: value.into(), note: None };
         let options = [option("No, let it finish", "no"), option("Yes, hand it off now", "yes")];
         let answer = picker::choose_from_list(profiles, mark, "This pane is still working. Hand it off anyway?", Some("what it has not written yet is lost"), &options, None)?;
@@ -2526,16 +2536,22 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
         panes.len()
     );
     // Stays until the limit resets or the pane moves: the toast is brief.
-    let mut limited: Vec<&str> = panes.iter().filter(|p| p.meta.limited).map(|p| p.meta.profile.as_str()).collect();
+    // An ended pane says so itself, below.
+    let mut limited: Vec<&str> = panes.iter().filter(|p| p.meta.limited && !p.ended).map(|p| p.meta.profile.as_str()).collect();
     limited.sort_unstable();
     limited.dedup();
     if !limited.is_empty() {
         // The key is offered only where handing off works.
-        let way = if panes.iter().any(|p| p.meta.limited && p.agent.can_hand_off()) { ": Ctrl+\\ o" } else { "" };
+        let way = if panes.iter().any(|p| p.meta.limited && !p.ended && p.agent.can_hand_off()) { ": Ctrl+\\ o" } else { "" };
         head.push_str(&format!("   {}", ui::color::red(&format!("● {} at limit{way}", limited.join(", ")))));
     }
     if blocked > 0 {
         head.push_str(&format!("   {}", ui::color::red(&format!("● {blocked} blocked"))));
+    }
+    let ended: Vec<&str> = panes.iter().filter(|p| p.ended).map(|p| p.meta.profile.as_str()).collect();
+    if !ended.is_empty() {
+        let which = if ended.len() == 1 { ended[0].to_string() } else { format!("{} panes", ended.len()) };
+        head.push_str(&format!("   {}", ui::color::red(&format!("● {which} ended at limit: Enter close · o hand off"))));
     }
     if let Some(t) = toast {
         let room = (cols as usize).saturating_sub(layout::vis_len(&head) + t.chars().count() + 3);
@@ -3351,6 +3367,28 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                         }
                         continue;
                     }
+                    // A pane whose session ended at its usage limit has no
+                    // program to type to: Enter closes it, o hands it off.
+                    if panes[*focus].ended {
+                        ctl.force = true;
+                        match k.code {
+                            KeyCode::Enter if !ctrl && !alt => {
+                                if remove_pane(panes, focus, *focus) {
+                                    return Ok(LoopExit::Quit);
+                                }
+                                settle(panes, focus, cols, rows);
+                                ctl.prev.clear();
+                                ctl.force = true;
+                            }
+                            KeyCode::Char('o') if !ctrl && !alt => {
+                                if act(Act::HandOff, &mut ctl, panes, focus, profiles, cwd)? {
+                                    return Ok(LoopExit::Quit);
+                                }
+                            }
+                            _ => ctl.say("it ended: Enter closes, o hands off"),
+                        }
+                        continue;
+                    }
                     // Typing "/shell" + Enter also opens a shell as a new pane
                     // without leaving the running Claude session(s).
                     if k.code == KeyCode::Enter && !ctrl && !alt && ctl.typed == SHELL_CMD {
@@ -3505,11 +3543,26 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
 
         // A pane whose Claude exited on its own (/exit, crash) is dropped from
         // the split — the other sessions keep running. Only when the last one
-        // is gone does the whole split end.
+        // is gone does the whole split end. One that ended at its account's
+        // usage limit stays, to be handed off or closed.
         let mut i = 0;
         let mut removed = false;
         while i < panes.len() {
+            if panes[i].ended {
+                i += 1;
+                continue;
+            }
             if let Ok(Some(status)) = panes[i].child.try_wait() {
+                let p = &panes[i];
+                let at_limit = p.claude && quota::load(&p.meta.profile).and_then(|q| quota::limit(&q)).is_some();
+                if stays_after_exit(p.claude && p.agent.can_hand_off(), p.home.is_some(), p.saved().session_id.is_some(), at_limit) {
+                    panes[i].ended = true;
+                    panes[i].meta.limited = true;
+                    ctl.say(format!("{} is at its limit: its session ended", panes[i].meta.profile));
+                    removed = true;
+                    i += 1;
+                    continue;
+                }
                 // A clean exit is the user closing it; a failed one stays saved.
                 if !status.success() && panes[i].home.is_none() {
                     keeper.lost.push(panes[i].saved());
@@ -3534,6 +3587,15 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_session_that_can_move_and_is_at_its_limit_stays() {
+        assert!(stays_after_exit(true, false, true, true));
+        assert!(!stays_after_exit(true, false, true, false), "a plain /exit closes the pane");
+        assert!(!stays_after_exit(false, false, true, true), "a shell, Codex or Pi has nowhere to go");
+        assert!(!stays_after_exit(true, true, true, true), "nor the main screen");
+        assert!(!stays_after_exit(true, false, false, true), "nor a pane with no session to copy");
+    }
 
     /// Records every individual `write` call, since the whole point of the
     /// DSR reply is that it lands in exactly one.

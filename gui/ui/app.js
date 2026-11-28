@@ -118,6 +118,13 @@ const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)
 const isReport = (data) => /^\x1b(\[<|\[M|\[I$|\[O$|\[[?>]|\]|P)/.test(data) || /^\x1b\[\d+;\d+R$/.test(data);
 
 function send(key, data) {
+  // A session that ended at its limit has no program to type to.
+  const pane = state.panes.get(key);
+  if (pane?.ended) {
+    if (data === '\r') closePane(pane);
+    else if (data === 'o') handOffPane(pane);
+    return;
+  }
   invoke('write_pane', { key, data, typed: !isReport(data) }).catch(() => {});
 }
 
@@ -296,7 +303,7 @@ async function closePane(pane) {
       [{ label: 'Cancel', value: null }, { label: 'Remove worktree', value: 'remove', disabled: changed > 0 }, { label: 'Keep worktree', value: 'keep', primary: true }]);
     if (!answer) return;
     removeWorktree = answer === 'remove';
-  } else if (pane.status === 'working' || pane.status === 'blocked') {
+  } else if (!pane.ended && (pane.status === 'working' || pane.status === 'blocked')) {
     const answer = await ask('Close this pane?', 'Its agent is in the middle of something. Closing ends it.',
       [{ label: 'Cancel', value: null }, { label: 'Close pane', value: 'yes', primary: true, danger: true }]);
     if (!answer) return;
@@ -345,7 +352,7 @@ async function pickTarget(from, what, running) {
 
 async function handOffPane(pane) {
   if (!pane || pane.dead || pane.info.kind !== 'claude') { toast('Choose a Claude Code pane to hand off'); return; }
-  const to = await pickTarget(pane.info.account, `The session in “${pane.title}” is copied and resumed in the same place. The old pane closes only after the new one starts.`, pane.status === 'working');
+  const to = await pickTarget(pane.info.account, `The session in “${pane.title}” is copied and resumed in the same place. The old pane closes only after the new one starts.`, pane.status === 'working' && !pane.ended);
   if (!to || !state.panes.has(pane.key)) return;
   const key = state.nextKey++;
   const next = makePane(key, { account: to, dir: pane.info.dir, project: pane.info.project });
@@ -731,6 +738,7 @@ const LOOKS = { working: ['working', '#6FB1FF'], blocked: ['asks you', 'var(--am
 
 function look(pane) {
   if (pane.dead) return ['ended', 'var(--warn)'];
+  if (pane.ended) return ['ended at limit', '#FF8A8A'];
   if (pane.limited) return ['limit', '#FF8A8A'];
   if (pane.starting) return ['starting', '#8A96B2'];
   return LOOKS[pane.status] || ['', '#8A96B2'];
@@ -965,6 +973,18 @@ async function start() {
   await listen('pane-exit', ({ payload }) => {
     const pane = state.panes.get(payload.key);
     if (!pane) return;
+    if (payload.limit) {
+      // Kept, so the session can go on in another account.
+      pane.ended = true;
+      pane.limited = true;
+      pane.starting = false;
+      pane.screen.append(h('div', { class: 'dead ended' },
+        h('span', {}, `${pane.info.account} is at its usage limit, so this session ended. Continue it in another account?`),
+        h('button', { class: 'go', title: 'o', onclick: () => handOffPane(pane) }, 'Hand off'),
+        h('button', { class: 'ghost', title: 'Enter', onclick: () => closePane(pane) }, 'Close pane')));
+      render();
+      return;
+    }
     if (payload.ok) { dropPane(pane); render(); focusTerminal(); return; }
     // Kept on screen, so what went wrong can be read.
     pane.dead = true;

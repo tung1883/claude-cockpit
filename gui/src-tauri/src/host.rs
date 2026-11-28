@@ -152,6 +152,9 @@ struct Output {
 struct Exited {
     key: u32,
     ok: bool,
+    /// Its session ended at its account's usage limit: the pane stays, so the
+    /// session can be handed off.
+    limit: bool,
 }
 
 /// How the page shows its panes, in order; the saved layout follows it.
@@ -333,16 +336,25 @@ impl Host {
         })
     }
 
-    /// A pane whose program ended by itself. A failed one stays in the layout.
-    pub fn exited(&mut self, key: u32, ok: bool) {
+    /// A pane whose program ended by itself. A failed one stays in the
+    /// layout. One whose session ended at its account's usage limit stays
+    /// open, so the session can be handed off; returns whether it did.
+    pub fn exited(&mut self, key: u32, ok: bool) -> bool {
         if self.closing {
-            return;
+            return false;
+        }
+        let at_limit = self.panes.get(&key).is_some_and(|p| {
+            p.agent.is_some_and(|a| a.can_hand_off()) && p.current_session().is_some() && quota::load(&p.account).and_then(|q| quota::limit(&q)).is_some()
+        });
+        if at_limit {
+            return true;
         }
         if let Some(pane) = self.panes.remove(&key) {
             if !ok {
                 self.lost.push(pane.saved(Mode::Small));
             }
         }
+        false
     }
 
     fn save_layout(&mut self, view: &View) {
@@ -507,13 +519,14 @@ fn spawn(app: &AppHandle, shared: &Shared, key: u32, command: CommandBuilder, co
             let ok = child.wait().is_ok_and(|s| s.success());
             // Let the last output arrive first.
             std::thread::sleep(Duration::from_millis(150));
+            let mut limit = false;
             if let Ok(mut host) = shared_exit.lock() {
                 if host.closing {
                     return;
                 }
-                host.exited(key, ok);
+                limit = host.exited(key, ok);
             }
-            let _ = app_exit.emit("pane-exit", Exited { key, ok });
+            let _ = app_exit.emit("pane-exit", Exited { key, ok, limit });
         });
     });
 

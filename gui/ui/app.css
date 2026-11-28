@@ -96,6 +96,7 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .xterm .xterm-viewport{background-color:var(--term)!important}
 .dead{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:#3a1f27;border:1px solid #7a3b45;font-weight:700;z-index:5}
 .dead span{flex:1}
+.dead.ended{background:#2a2440;border-color:#5d4f9a}
 .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .empty h2{font-size:22px;font-weight:800}
 .empty p{opacity:.8;max-width:460px}
