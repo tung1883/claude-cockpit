@@ -129,13 +129,28 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .warns{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;max-height:116px;overflow-y:auto}
 .warns:empty{display:none}
 .branches:has(.warns:empty){grid-template-rows:0 minmax(0,1fr);row-gap:0}
-.warn{display:flex;align-items:center;gap:12px;padding:7px 8px 7px 10px;border-radius:14px;background:var(--lightwin);color:var(--ink);flex:none}
-.warn .mark{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#FFC46B,#E8860C);flex:none;font-weight:800}
-.warn.hard .mark{background:linear-gradient(160deg,#FF8E8E,#E5484D)}
-.warn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.warn small{color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wt select{max-width:220px;height:26px;border-radius:9px;background:rgba(127,137,170,.2);border:0;padding:0 6px;color:inherit}
-.wt select option{color:#111}
+.warns .warn{display:flex;align-items:center;gap:12px;padding:7px 8px 7px 10px;border-radius:14px;background:var(--lightwin);color:var(--ink);flex:none}
+.warns .warn .mark{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#FFC46B,#E8860C);flex:none;font-weight:800}
+.warns .warn.hard .mark{background:linear-gradient(160deg,#FF8E8E,#E5484D)}
+.warns .warn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warns .warn small{color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Dropdowns, closed and open, drawn like the rest of the app. An engine too old
+   for this skips these rules and shows its own. */
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select{display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:0;overflow:hidden;white-space:nowrap;line-height:1.3;cursor:pointer}
+  select:disabled{opacity:.5;cursor:default}
+  select::picker-icon{content:'';flex:none;width:6px;height:6px;margin:-3px 3px 0 auto;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.6}
+  select:open::picker-icon{transform:rotate(225deg);margin-top:3px}
+  select::picker(select){--menu:#fff;--menu-ink:#232B45;--menu-line:rgba(60,70,110,.18);background:var(--menu);color:var(--menu-ink);border:1px solid var(--menu-line);border-radius:13px;padding:5px;margin-block:5px;min-width:anchor-size(width);max-width:min(520px,92vw);max-height:min(340px,60vh);overflow-y:auto;box-shadow:0 18px 40px rgba(5,8,25,.38);scrollbar-width:thin;scrollbar-color:rgba(127,137,170,.55) transparent}
+  body.night select::picker(select),.dark select::picker(select),.navy select::picker(select){--menu:#242B44;--menu-ink:#E8ECF8;--menu-line:rgba(255,255,255,.14)}
+  select option{display:flex;align-items:center;gap:8px;flex:none;min-height:0;padding:7px 11px;border-radius:8px;font:600 12px/1.35 var(--ui);color:var(--menu-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;outline:0}
+  select option::checkmark{display:none}
+  select option:hover,select option:focus-visible{background:rgba(109,94,245,.2)}
+  select option:checked{background:var(--violet);color:#fff}
+  select option:checked:hover,select option:checked:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+}
+.wt select{flex:none;max-width:220px;height:26px;border-radius:9px;background:rgba(127,137,170,.2);border:0;padding:0 6px;color:inherit}
 .graph{flex:1;min-height:0;overflow:auto;position:relative}
 .graph .inner{position:relative}
 .graph svg{position:absolute;left:0;top:0;pointer-events:none}
@@ -166,7 +181,6 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .choosers{display:flex;gap:8px;padding:10px 12px 2px;flex:none}
 .choosers label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;opacity:.75}
 .choosers select{height:32px;border-radius:10px;padding:0 8px;background:rgba(127,137,170,.2);border:1px solid rgba(127,137,170,.3);min-width:0}
-.choosers select option{color:#111}
 #mem-text{flex:1;min-height:0;resize:none;border:0;outline:0;background:transparent;color:var(--termink);font:500 12px/1.65 var(--mono);padding:12px 16px;user-select:text;tab-size:2}
 #mem-text:disabled{opacity:.5}
 .setting{display:flex;align-items:center;gap:11px;width:100%;padding:9px 8px;border-radius:12px;flex:none}
@@ -231,10 +245,10 @@ body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 .legend .ev.dim{background:#6C7893}
 .legend .dash{width:14px;border-top:2px dashed #6C7893}
 .legend .live{margin-left:auto}
-#tree-detail .verdict{padding:8px 11px;border-radius:10px;background:rgba(127,137,170,.16)}
-#tree-detail .verdict.good{background:rgba(31,181,122,.16)}
-#tree-detail .verdict.warn{background:rgba(232,134,12,.16)}
-#tree-detail .verdict.bad{background:rgba(229,72,77,.18)}
+#tree-detail .verdict{margin-bottom:8px;padding:8px 11px 8px 13px;border-radius:10px;background:rgba(127,137,170,.14);box-shadow:inset 3px 0 0 #8793b8}
+#tree-detail .verdict.good{box-shadow:inset 3px 0 0 #2FCB8E}
+#tree-detail .verdict.warn{box-shadow:inset 3px 0 0 #FFB454}
+#tree-detail .verdict.bad{box-shadow:inset 3px 0 0 #FF6B6B}
 #tree-detail ul{list-style:none;margin:0 0 10px;padding:0;font:500 11px/1.7 var(--mono)}
 #tree-detail li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
 #tree-detail li em{opacity:.6}
@@ -315,8 +329,8 @@ body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 .vz-stats div{border-radius:11px;padding:7px 9px;background:rgba(127,137,170,.14)}
 .vz-stats b{display:block;font-size:16px}
 .vz-stats span{font-size:10.5px;opacity:.65}
-.vz-callout{border-radius:11px;padding:9px 11px;font-size:12px;background:rgba(255,180,84,.18);border:1px solid rgba(214,140,40,.45);white-space:pre-wrap;overflow-wrap:anywhere}
-.vz-callout.red{background:rgba(229,72,77,.13);border-color:rgba(229,72,77,.45)}
+.vz-callout{border-radius:10px;padding:9px 11px 9px 13px;font-size:12px;background:rgba(127,137,170,.14);box-shadow:inset 3px 0 0 #FFB454;white-space:pre-wrap;overflow-wrap:anywhere}
+.vz-callout.red{box-shadow:inset 3px 0 0 #FF6B6B}
 .vz-callout p{margin:0 0 5px}
 .vz-callout .ghost{margin:3px 5px 0 0}
 .vz-line{display:flex;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap;width:100%;text-align:left}
@@ -341,7 +355,7 @@ body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 .vz-uml .ring{fill:none;stroke:#d8e0f0;stroke-width:1.5}
 .vz-uml .life{stroke:#39435e}
 .vz-uml .frame{fill:none;stroke:#46537a;stroke-width:1}
-.vz-uml .note{fill:#3a3524;stroke:#7a6c3a}
+.vz-uml .note{fill:#222b42;stroke:#56648a}
 .vz-steps{margin-top:8px;display:flex;flex-direction:column;gap:3px}
 .vz-step>button{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:5px 9px;border-radius:9px;background:rgba(127,137,170,.12)}
 .vz-step>button:hover{background:rgba(109,94,245,.22)}

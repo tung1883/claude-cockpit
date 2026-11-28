@@ -974,6 +974,8 @@ async function start() {
   });
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    // An option has the focus only while its list is open: Esc is the list's then.
+    if (e.key === 'Escape' && e.target.tagName === 'OPTION') return;
     if (e.key === 'Escape' && state.layer) { e.preventDefault(); closeLayer(); }
     else if (e.ctrlKey && e.shiftKey && k === 'k') { e.preventDefault(); palette(); }
     else if (e.ctrlKey && e.shiftKey && k === 'n') { e.preventDefault(); newPane(); }
