@@ -11,5 +11,12 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "Tayson",
+    "shortDescription": "Tayson",
+    "windows": { "nsis": { "installMode": "currentUser", "installerIcon": "icons/icon.ico", "languages": ["English", "Vietnamese"], "displayLanguageSelector": false } }
+  }
 }
