@@ -1,21 +1,26 @@
 [package]
-name = "claude-cockpit"
+name = "tayson"
 version = "0.1.0"
 edition = "2021"
-default-run = "cpit"
+default-run = "tayson"
 
 [lib]
-name = "claude_cockpit"
+name = "tayson"
 path = "src/lib.rs"
 
 [[bin]]
-name = "cpit"
+name = "tayson"
+path = "src/main.rs"
+
+# The short name for the same program.
+[[bin]]
+name = "tson"
 path = "src/main.rs"
 
 # Same code under a second name, so a work-in-progress build can be installed
-# next to the stable one: `cargo install --path . --force --bin cpit-dev`.
+# next to the stable one: `cargo install --path . --force --bin tayson-dev`.
 [[bin]]
-name = "cpit-dev"
+name = "tayson-dev"
 path = "src/main.rs"
 
 [dependencies]

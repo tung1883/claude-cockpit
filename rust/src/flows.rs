@@ -10,7 +10,7 @@
 //!
 //! A `%% code:` line links the step below it; Mermaid takes it for a comment,
 //! so GitHub shows the diagram unchanged. Such a diagram is written by a person
-//! or drafted by an agent: cpit cannot tell whether it is right. What it can
+//! or drafted by an agent: tayson cannot tell whether it is right. What it can
 //! tell is whether a person marked it reviewed, and whether the linked code or
 //! the diagram has changed since. That record is a comment in the page, so it
 //! shows in git like any other change.
@@ -660,7 +660,7 @@ pub fn create(root: &Path, name: &str, kind: Kind) -> Result<String> {
 
 /// Where people placed the states of a page's diagrams, kept in the
 /// repository so everyone sees them as placed. The diagrams' meaning is in the
-/// page; this is only how cpit draws them.
+/// page; this is only how tayson draws them.
 pub const LAYOUT_FILE: &str = ".cockpit/layout.json";
 const MAX_PLACED: usize = 400;
 
@@ -712,7 +712,7 @@ pub fn save_layout(root: &Path, name: &str, diagram: usize, positions: Option<Po
         }
         let fine = |id: &str, [x, y]: [f64; 2]| !id.is_empty() && id.len() <= 120 && !id.chars().any(char::is_control) && [x, y].iter().all(|v| v.is_finite() && v.abs() < 100_000.0);
         if !placed.iter().all(|(id, at)| fine(id, *at)) {
-            bail!("a box's place is not one cpit can keep");
+            bail!("a box's place is not one tayson can keep");
         }
     }
     let mut file = read_layouts(root)?.unwrap_or_default();
@@ -735,7 +735,7 @@ pub fn save_layout(root: &Path, name: &str, diagram: usize, positions: Option<Po
 /// What to ask an agent for, to draft or bring up to date the page `name`.
 /// Sending it is up to the person, and uses their tokens.
 pub fn agent_prompt(flow: &Flow) -> String {
-    let trouble = if flow.why.is_empty() { String::new() } else { format!(" Cockpit says: {}.", flow.why.join("; ")) };
+    let trouble = if flow.why.is_empty() { String::new() } else { format!(" Tayson says: {}.", flow.why.join("; ")) };
     format!(
         "Update the process diagrams in {} so they describe what the code does now.{trouble}\n\n\
          Rules for the page:\n\

@@ -1,13 +1,13 @@
 //! Commands for the transcript editor and for copying plugins, skills and MCP
-//! servers between accounts. The editing itself is cpit's own (`transcript`).
+//! servers between accounts. The editing itself is tayson's own (`transcript`).
 //!
 //! One session is open at a time. Each open gets a number, which every later
 //! command hands back: a page that has moved on cannot change another session.
 
 use crate::host::Shared;
-use claude_cockpit::agent::{self, Agent};
-use claude_cockpit::transcript::{Block, CutInfo, DeleteInfo, Editor, View};
-use claude_cockpit::{session, sync};
+use tayson::agent::{self, Agent};
+use tayson::transcript::{Block, CutInfo, DeleteInfo, Editor, View};
+use tayson::{session, sync};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::State;
@@ -137,7 +137,7 @@ pub struct Items {
 }
 
 fn claude_account(name: &str) -> Answer<()> {
-    claude_cockpit::profiles::get_profile(name).map_err(|e| e.to_string())?;
+    tayson::profiles::get_profile(name).map_err(|e| e.to_string())?;
     if agent::of(name) != Agent::Claude {
         return Err("only Claude Code accounts can be synced".to_string());
     }

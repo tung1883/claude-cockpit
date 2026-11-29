@@ -8,7 +8,7 @@
 //!
 //! TLC then tries every reachable state of the module `main` for one where
 //! `invariant` is false. Quint is installed on first use, at a fixed version,
-//! into cpit's own data folder, and run from there: never from the repository,
+//! into tayson's own data folder, and run from there: never from the repository,
 //! which could hold a package of the same name. A model is a description of the
 //! code, not the code: that it holds says nothing about code it leaves out.
 //! Results stay on this computer, with a hash of the model they are about.
@@ -118,7 +118,7 @@ pub fn tools() -> Tools {
     Tools { node: works("node", "--version"), java: works("java", "-version"), quint: cli().is_file(), version: QUINT }
 }
 
-/// Installs Quint into cpit's data folder, without running its packages'
+/// Installs Quint into tayson's data folder, without running its packages'
 /// install scripts.
 pub fn install(cancel: &AtomicBool) -> Result<()> {
     if cli().is_file() {

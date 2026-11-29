@@ -124,33 +124,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "claude-cockpit"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "chrono-tz",
- "crossterm",
- "ctrlc",
- "dirs",
- "portable-pty",
- "proc-macro2",
- "quote",
- "regex",
- "serde",
- "serde_json",
- "sha1",
- "syn 2.0.119",
- "tree-sitter",
- "tree-sitter-java",
- "tree-sitter-python",
- "uuid",
- "vt100",
- "wait-timeout",
- "which",
-]
-
-[[package]]
 name = "core-foundation-sys"
 version = "0.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -870,6 +843,33 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tayson"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "crossterm",
+ "ctrlc",
+ "dirs",
+ "portable-pty",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "syn 2.0.119",
+ "tree-sitter",
+ "tree-sitter-java",
+ "tree-sitter-python",
+ "uuid",
+ "vt100",
+ "wait-timeout",
+ "which",
 ]
 
 [[package]]

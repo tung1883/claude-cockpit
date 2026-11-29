@@ -4,11 +4,11 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Set for the cpit running as the main screen pane: the file it writes its
+/// Set for the tayson running as the main screen pane: the file it writes its
 /// requests to, for the cockpit around it to open.
 pub const HOME_PANE_ENV: &str = "CPIT_HOME_PANE";
 
-/// The request file, when this cpit is a main screen pane.
+/// The request file, when this tayson is a main screen pane.
 pub fn home_pane() -> Option<PathBuf> {
     std::env::var_os(HOME_PANE_ENV).map(PathBuf::from)
 }

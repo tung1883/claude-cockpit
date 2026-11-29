@@ -6,7 +6,7 @@ mod editing;
 mod host;
 mod visual;
 
-use claude_cockpit::manage;
+use tayson::manage;
 
 use host::{Host, OpenSpec, PaneInfo, Shared, Tick, View};
 use std::path::PathBuf;
@@ -130,7 +130,7 @@ fn remove_account(name: String, typed: String, shared: State<'_, Shared>) -> Ans
     if let Some(place) = host.in_use(&name, None) {
         return Err(format!("that account has panes open in {place}; close them first"));
     }
-    text(claude_cockpit::profiles::remove_profile(&name).map(|_| ()))
+    text(tayson::profiles::remove_profile(&name).map(|_| ()))
 }
 
 #[tauri::command(async)]
@@ -140,13 +140,13 @@ fn account_folders() -> Answer<Vec<data::AccountFolder>> {
 
 #[tauri::command(async)]
 fn notify_mode() -> &'static str {
-    claude_cockpit::settings::notify_mode().label()
+    tayson::settings::notify_mode().label()
 }
 
 #[tauri::command(async)]
 fn set_notify_mode(on: bool) {
-    use claude_cockpit::settings::NotifyMode;
-    claude_cockpit::settings::set_notify_mode(if on { NotifyMode::Toast } else { NotifyMode::Off });
+    use tayson::settings::NotifyMode;
+    tayson::settings::set_notify_mode(if on { NotifyMode::Toast } else { NotifyMode::Off });
 }
 
 #[tauri::command(async)]
@@ -165,33 +165,33 @@ fn write_memory(account: String, dir: String, id: String, body: String, version:
 }
 
 #[tauri::command(async)]
-fn prompt_tree(account: String, id: String) -> Answer<claude_cockpit::prompttree::Tree> {
-    text(claude_cockpit::prompttree::of_session(&account, &id))
+fn prompt_tree(account: String, id: String) -> Answer<tayson::prompttree::Tree> {
+    text(tayson::prompttree::of_session(&account, &id))
 }
 
 #[tauri::command(async)]
 fn tree_stamp(account: String, id: String) -> Answer<String> {
-    text(claude_cockpit::branch::stamp(&account, &id))
+    text(tayson::branch::stamp(&account, &id))
 }
 
 #[tauri::command(async)]
-fn branch_session(account: String, id: String, node: String, cut: claude_cockpit::branch::Cut) -> Answer<claude_cockpit::branch::Branched> {
-    text(claude_cockpit::branch::branch(&account, &id, &node, cut))
+fn branch_session(account: String, id: String, node: String, cut: tayson::branch::Cut) -> Answer<tayson::branch::Branched> {
+    text(tayson::branch::branch(&account, &id, &node, cut))
 }
 
 #[tauri::command(async)]
-fn git_overview(dir: String) -> Answer<claude_cockpit::gitview::Overview> {
-    text(claude_cockpit::gitview::overview(std::path::Path::new(&dir)))
+fn git_overview(dir: String) -> Answer<tayson::gitview::Overview> {
+    text(tayson::gitview::overview(std::path::Path::new(&dir)))
 }
 
 #[tauri::command(async)]
-fn git_files(repo: String, id: String) -> Answer<Vec<claude_cockpit::gitview::FileChange>> {
-    text(claude_cockpit::gitview::files(std::path::Path::new(&repo), &id))
+fn git_files(repo: String, id: String) -> Answer<Vec<tayson::gitview::FileChange>> {
+    text(tayson::gitview::files(std::path::Path::new(&repo), &id))
 }
 
 #[tauri::command(async)]
 fn git_diff(repo: String, id: String, path: String) -> Answer<String> {
-    text(claude_cockpit::gitview::diff(std::path::Path::new(&repo), &id, &path))
+    text(tayson::gitview::diff(std::path::Path::new(&repo), &id, &path))
 }
 
 #[tauri::command(async)]
@@ -208,7 +208,7 @@ fn restore_plan(path: String, shared: State<'_, Shared>) -> Answer<data::Restore
 
 #[tauri::command(async)]
 fn discard_layout(path: String) {
-    claude_cockpit::workspace::discard(std::path::Path::new(&path));
+    tayson::workspace::discard(std::path::Path::new(&path));
 }
 
 #[tauri::command(async)]
@@ -269,11 +269,11 @@ fn start_folder(args: &[String]) -> PathBuf {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // Hooks and the statusline run whichever cpit program started the agent,
+    // Hooks and the statusline run whichever tayson program started the agent,
     // and that may be this one.
     match args.first().map(String::as_str) {
-        Some("session-track") => return claude_cockpit::workspace::track_from_stdin(),
-        Some("statusline") => return claude_cockpit::statusline::main(),
+        Some("session-track") => return tayson::workspace::track_from_stdin(),
+        Some("statusline") => return tayson::statusline::main(),
         _ => {}
     }
     let cwd = start_folder(&args);

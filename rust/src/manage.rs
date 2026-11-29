@@ -1,4 +1,4 @@
-//! Changes the app can make to what cpit keeps: renaming, cloning and deleting
+//! Changes the app can make to what tayson keeps: renaming, cloning and deleting
 //! sessions, and editing the instruction and memory files agents read.
 //!
 //! A file to edit is named by an id from `memory_files`, never by a path, and
@@ -82,11 +82,11 @@ fn files_in(kind: Agent, home: &Path, root: &Path) -> Vec<MemoryFile> {
     let instructions = if kind == Agent::Claude { "CLAUDE.md" } else { "AGENTS.md" };
     let mut out = vec![entry("account:instructions", "Account", instructions, home.join(instructions))];
     if kind == Agent::Claude {
-        out.push(entry("account:prompt", "Account", "System prompt (cpit)", home.join(".cockpit-system-prompt.md")));
+        out.push(entry("account:prompt", "Account", "System prompt (tayson)", home.join(".cockpit-system-prompt.md")));
     }
     out.push(entry("project:instructions", "Project", instructions, root.join(instructions)));
     if kind == Agent::Claude {
-        out.push(entry("project:prompt", "Project", "System prompt (cpit)", root.join(".cockpit-system-prompt.md")));
+        out.push(entry("project:prompt", "Project", "System prompt (tayson)", root.join(".cockpit-system-prompt.md")));
         let memory = home.join("projects").join(project_key(root)).join("memory");
         let mut names: Vec<String> = std::fs::read_dir(&memory)
             .into_iter()

@@ -838,7 +838,7 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
 /// an empty one forgets it. The rest of the file stays as it is.
 pub fn save_order(root: &Path, order: &[String]) -> Result<()> {
     if order.len() > 500 || order.iter().any(|a| a.is_empty() || a.len() > 200 || a.chars().any(char::is_control)) {
-        return Err(anyhow!("that is not an order of areas cpit can keep"));
+        return Err(anyhow!("that is not an order of areas tayson can keep"));
     }
     let dir = root.join(".cockpit");
     if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {

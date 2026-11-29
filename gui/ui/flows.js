@@ -725,7 +725,7 @@ async function checkModel(flow, model) {
   const dir = viz.dir;
   if (!tools.quint) {
     const answer = await ask('Install Quint?',
-      `Checking uses Quint ${tools.version}, downloaded from npm into Cockpit's own data folder (about 40 MB), not into this repository. Its install scripts are not run.\n\nThe first check then downloads Quint's model checker (about 190 MB) from GitHub into .quint in your home folder.\n\nNothing here uses AI.`,
+      `Checking uses Quint ${tools.version}, downloaded from npm into Tayson's own data folder (about 40 MB), not into this repository. Its install scripts are not run.\n\nThe first check then downloads Quint's model checker (about 190 MB) from GitHub into .quint in your home folder.\n\nNothing here uses AI.`,
       [{ label: 'Cancel', value: null }, { label: 'Install and check', value: 'yes', primary: true }]);
     if (answer !== 'yes') return;
     flowScreen.checking = { id: 'install', root: '' };
@@ -754,7 +754,7 @@ async function checkModel(flow, model) {
 async function reviewFlow(flow) {
   const unlinked = flow.unlinkedSteps ? `\n\n${plural1(flow.unlinkedSteps, 'step')} name no code, so nothing will flag them later.` : '';
   const answer = await ask('Mark this process reviewed?',
-    `This records that you checked the diagrams against the code and they are right. Cockpit cannot check that for you. It writes a line to ${flow.path} and will ask you to look again when the diagrams or the linked code change.${unlinked}`,
+    `This records that you checked the diagrams against the code and they are right. Tayson cannot check that for you. It writes a line to ${flow.path} and will ask you to look again when the diagrams or the linked code change.${unlinked}`,
     [{ label: 'Cancel', value: null }, { label: 'I checked it', value: 'yes', primary: true }]);
   if (answer !== 'yes') return;
   const seen = Object.fromEntries(flow.links.map((l) => [l.name, l.now]));

@@ -9,7 +9,7 @@
 //!
 //! The rules file comes with the repository, so a test command in it is not
 //! trusted: it runs only after being approved, word for word, on this
-//! computer. Approvals and results are kept in cpit's data folder, not in the
+//! computer. Approvals and results are kept in tayson's data folder, not in the
 //! repository.
 
 use crate::repomap;
@@ -134,7 +134,7 @@ fn load(root: &Path) -> Result<(RulesFile, Option<String>)> {
     };
     let file: RulesFile = serde_json::from_str(&text).with_context(|| format!("{RULES_FILE} is not valid, so it is left as it is"))?;
     if file.version != 1 {
-        bail!("{RULES_FILE} is from a newer cpit (version {})", file.version);
+        bail!("{RULES_FILE} is from a newer tayson (version {})", file.version);
     }
     for (i, rule) in file.rules.iter().enumerate() {
         check(rule).with_context(|| format!("rule {} in {RULES_FILE}", i + 1))?;
@@ -309,7 +309,7 @@ struct Local {
     runs: BTreeMap<String, Vec<Evidence>>,
 }
 
-/// cpit's data folder; tests never touch the real one.
+/// tayson's data folder; tests never touch the real one.
 pub(crate) fn data_root() -> PathBuf {
     if cfg!(test) {
         std::env::temp_dir().join(format!("cockpit-rules-data-{}", std::process::id()))
@@ -325,7 +325,7 @@ fn local_path(root: &Path) -> Result<PathBuf> {
 }
 
 /// This computer's file about the repository at `root`, in `folder` of
-/// cpit's data. All the repository's checkouts share it.
+/// tayson's data. All the repository's checkouts share it.
 pub(crate) fn repo_file(root: &Path, folder: &str) -> Result<PathBuf> {
     let common = crate::gitview::stdout(root, &["rev-parse", "--git-common-dir"])?;
     let common = PathBuf::from(common.trim());

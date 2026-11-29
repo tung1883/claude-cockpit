@@ -124,7 +124,7 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .empty h2{font-size:22px;font-weight:800}
 .empty p{opacity:.8;max-width:460px}
-.empty svg.pip{width:64px;height:64px}
+.empty svg.brand{width:92px;height:92px}
 
 .go{height:34px;border-radius:12px;padding:0 13px;background:var(--violet);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;box-shadow:inset 0 1px 0 #fff4}
 .ghost{height:34px;border-radius:12px;padding:0 13px;background:rgba(127,137,170,.24);font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -482,7 +482,7 @@ body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 .navy.mid{width:min(660px,100%)}
 .sh{display:flex;align-items:center;gap:12px;padding:14px 18px;flex:none}
 .sh h3{font-size:19px;font-weight:800;margin-right:auto}
-.sh svg.pip{width:34px;height:34px}
+.sh svg.brand{width:34px;height:34px}
 .cols{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1.2fr);border-block:1px solid rgba(255,255,255,.13)}
 .col{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:2px 8px 8px;border-right:1px solid rgba(255,255,255,.13)}
 .col:last-child{border:0}

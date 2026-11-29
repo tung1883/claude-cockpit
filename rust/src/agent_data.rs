@@ -177,7 +177,7 @@ pub fn first_prompt(file: &Path, agent: Agent) -> String {
         .unwrap_or_default()
 }
 
-/// The two windows of a Codex `rate_limits` record, put where cpit keeps
+/// The two windows of a Codex `rate_limits` record, put where tayson keeps
 /// Claude's: short windows as the 5-hour one, longer ones as the 7-day one.
 fn codex_quota(limits: &Value, updated_ms: f64) -> Quota {
     let mut quota = Quota { updated_ms, ..Default::default() };

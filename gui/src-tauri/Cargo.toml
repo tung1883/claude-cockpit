@@ -1,12 +1,12 @@
 # The desktop app. Its own workspace, so the terminal app builds without
 # Tauri's dependencies.
 [package]
-name = "cockpit-gui"
+name = "tayson-gui"
 version = "0.1.0"
 edition = "2021"
 
 [[bin]]
-name = "cockpit-gui"
+name = "tayson-gui"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -21,7 +21,7 @@ base64 = "0.22"
 portable-pty = "0.9"
 vt100 = "0.15"
 uuid = { version = "1", features = ["v4"] }
-claude-cockpit = { path = "../../rust" }
+tayson = { path = "../../rust" }
 
 # As in the terminal app: vt100 0.15 underflows (harmlessly) when scrolled back.
 [profile.dev]

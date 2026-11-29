@@ -1,14 +1,14 @@
 //! The panes: each one a pseudo-console running an agent or a shell. The page
 //! draws them with xterm.js; everything that must be right whatever the page
 //! does (terminal queries, Claude's input workarounds, status, limits, the
-//! saved layout, handing off) is here, on top of cpit's own code.
+//! saved layout, handing off) is here, on top of tayson's own code.
 
 use anyhow::{anyhow, bail, Result};
 use base64::Engine;
-use claude_cockpit::agent::{self, Agent};
-use claude_cockpit::sidebar::{Mode, Status, WorktreeInfo};
-use claude_cockpit::workspace::{self, SavedPane, Start};
-use claude_cockpit::{agent_data, conpty, handoff, launch, notify, osc7501, panels, quota, sessions, settings, worktree};
+use tayson::agent::{self, Agent};
+use tayson::sidebar::{Mode, Status, WorktreeInfo};
+use tayson::workspace::{self, SavedPane, Start};
+use tayson::{agent_data, conpty, handoff, launch, notify, osc7501, panels, quota, sessions, settings, worktree};
 use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -412,7 +412,7 @@ impl Host {
             let status = report.as_ref().map_or(Status::Unknown, |r| r.status);
             let hidden = view.panes.iter().any(|(k, m)| k == key && m == "hidden");
             let watching = view.window_focused && view.focus == Some(*key) && !hidden;
-            let project = claude_cockpit::sidebar::project_name(&pane.project);
+            let project = tayson::sidebar::project_name(&pane.project);
             let title = pane.agent.map_or("shell", Agent::id);
             // A window has no terminal bell to ring: anything but "off" is a
             // desktop notification here.
@@ -642,7 +642,7 @@ pub fn open(app: &AppHandle, shared: &Shared, spec: OpenSpec) -> Result<PaneInfo
         host.cwd.clone()
     };
     if !spec.shell {
-        claude_cockpit::profiles::get_profile(&spec.account)?;
+        tayson::profiles::get_profile(&spec.account)?;
     }
     let dir = existing_dir(spec.dir.clone(), &cwd)?;
     let Some(new) = &spec.new_worktree else { return start(app, shared, &spec, dir, None) };

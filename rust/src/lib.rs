@@ -56,11 +56,11 @@ use std::path::PathBuf;
 
 fn usage() {
     println!(
-        "{}\n\n{}\n  {}            Open the interactive cockpit (master command)\n  {}                     Short alias for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n  map [--json]                  The repository's modules and loops\n  docs [check|write]            Architecture pages in docs/architecture\n  rules [check|run <id>]        Rules about behaviour, and their tests\n",
+        "{}\n\n{}\n  {}                        Open the main screen\n  {}                          Short for the same thing\n\n{}\n  add <name>                    Create an isolated account profile\n  delete <name>                 Delete a profile and all its data\n  list                          List profiles\n  map [--json]                  The repository's modules and loops\n  docs [check|write]            Architecture pages in docs/architecture\n  rules [check|run <id>]        Rules about behaviour, and their tests\n",
         ui::banner(),
         ui::color::bold("Usage"),
-        ui::color::orange("claude-cockpit"),
-        ui::color::orange("cpit"),
+        ui::color::orange("tayson"),
+        ui::color::orange("tson"),
         ui::color::bold("Commands"),
     );
 }
@@ -101,7 +101,7 @@ fn dashboard() -> Result<()> {
     let profiles = profiles::list_profiles()?;
     println!("{}\n", ui::banner());
     if profiles.is_empty() {
-        println!("No profiles yet. Create one with: {}", ui::color::orange("claude-cockpit add personal"));
+        println!("No profiles yet. Create one with: {}", ui::color::orange("tayson add personal"));
         return Ok(());
     }
     for p in &profiles {
@@ -113,7 +113,7 @@ fn dashboard() -> Result<()> {
             ui::color::dim(&stat.age),
         );
     }
-    println!("\n{}", ui::color::dim("Commands: claude-cockpit | sessions <profile> | handoff <id> <from> <to>"));
+    println!("\n{}", ui::color::dim("Commands: tayson | sessions <profile> | handoff <id> <from> <to>"));
     Ok(())
 }
 
@@ -573,7 +573,7 @@ fn dispatch(term: &mut ui::Terminal, profiles: &[profiles::Profile], mark: i64, 
     while let Some(request) = next.take() {
         if settings::session_wrapped() {
             // Wrapped session: its own PTY, composited so /shell, F7 add-pane
-            // and Ctrl+B work. Cockpit keeps terminal ownership (no suspend).
+            // and Ctrl+B work. Tayson keeps terminal ownership (no suspend).
             if let Err(e) = panels::open(profiles, session, &request) {
                 ui::home_clear();
                 eprintln!("{}", ui::color::red(&format!("Session error: {e}")));
@@ -1301,7 +1301,7 @@ fn add_command(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// The terminal app: everything the `cpit` command does.
+/// The terminal app: everything the `tayson` command does.
 pub fn run() -> Result<()> {
     // Ctrl+C is delivered to the whole console group, including us. While
     // we're reading our own keys (raw mode), Ctrl+C just arrives as a normal
@@ -1362,7 +1362,7 @@ pub fn run() -> Result<()> {
             profiles::import_profile(&name, source.as_deref()).map(|p| {
                 println!("{}", ui::color::green(&format!("Imported into profile '{}'.", p.name)));
                 println!("{}", ui::color::dim("Close any running Claude Code first if the copy looks incomplete, then re-run."));
-                println!("Launch it with: {}", ui::color::orange(&format!("cpit {}", p.name)));
+                println!("Launch it with: {}", ui::color::orange(&format!("tayson {}", p.name)));
             })
         }
         Some("sync") => {
@@ -1386,7 +1386,7 @@ pub fn run() -> Result<()> {
         Some("delete") | Some("rm") => {
             let name = args.get(1).map(|s| s.as_str()).unwrap_or_default();
             if args.get(2).map(|s| s.as_str()) != Some("--yes") && args.get(2).map(|s| s.as_str()) != Some("-y") {
-                Err(anyhow::anyhow!("Pass --yes to confirm: claude-cockpit delete {name} --yes"))
+                Err(anyhow::anyhow!("Pass --yes to confirm: tayson delete {name} --yes"))
             } else {
                 profiles::remove_profile(name).map(|(name, dir)| {
                     println!("Deleted profile '{name}' and {}", dir.display());
@@ -1411,7 +1411,7 @@ pub fn run() -> Result<()> {
             profiles::get_profile(&from)?;
             profiles::get_profile(&to)?;
             handoff::copy_session(&from, &to, &session_id).map(|copied| {
-                println!("Copied session {session_id} to '{to}'{}. Run: claude-cockpit run {to} --resume {session_id}", strip_note(copied.stripped));
+                println!("Copied session {session_id} to '{to}'{}. Run: tayson run {to} --resume {session_id}", strip_note(copied.stripped));
             })
         }
         // The plugin's SessionStart hook (see workspace.rs).

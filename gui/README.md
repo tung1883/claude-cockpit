@@ -1,6 +1,6 @@
-# Cockpit desktop app
+# Tayson desktop app
 
-A window for cpit: the same accounts, sessions, saved layouts and handoff as the
+A window for tayson: the same accounts, sessions, saved layouts and handoff as the
 terminal app, with panes drawn by xterm.js. It is built with Tauri and shares
 the Rust code in `../rust`.
 
@@ -9,7 +9,7 @@ the Rust code in `../rust`.
 ```powershell
 cd gui\src-tauri
 cargo build --release
-.\target\release\cockpit-gui.exe --dir C:\path\to\a\project
+.\target\release\tayson-gui.exe --dir C:\path\to\a\project
 ```
 
 Without `--dir` it starts in the folder you run it from, or your home folder
@@ -27,7 +27,7 @@ such as WinLibs.
 |---|---|---|---|
 | Panes, new and resumed sessions | yes | yes | written, not run: Pi was not installed |
 | Session list and preview | yes | yes | yes (read from real session files) |
-| Usage and limit alert | yes (cpit's statusline) | yes (from its session files) | no |
+| Usage and limit alert | yes (tayson's statusline) | yes (from its session files) | no |
 | Working / asks-you status | yes | no | no |
 | Hand off to another account | yes | no | no |
 | Prompt tree | yes | yes (older formats: prompts only) | written, not run |
@@ -35,17 +35,17 @@ such as WinLibs.
 
 Each account has its own data folder, passed to the agent as
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR`. A Codex or Pi
-account can instead use the login you already have; cpit reads that folder
+account can instead use the login you already have; tayson reads that folder
 where it is and never deletes it.
 
-From the terminal: `cpit add <name> --agent codex [--home <existing folder>]`.
+From the terminal: `tayson add <name> --agent codex [--home <existing folder>]`.
 
-Codex and Pi choose their own session ids. cpit learns a new one from the
+Codex and Pi choose their own session ids. tayson learns a new one from the
 session file that appears in the pane's folder, so two new panes of the same
 account started in the same folder at the same moment could be matched the wrong
 way round.
 
-An older cpit does not know about agents: if it saves the account list, Codex
+An older tayson does not know about agents: if it saves the account list, Codex
 and Pi accounts turn into Claude accounts.
 
 ## In the window
@@ -61,7 +61,7 @@ and Pi accounts turn into Claude accounts.
 - `Shift+Enter` starts a new line in an agent's prompt.
 - Up to six panes are tiled; the others wait in the rail above.
 - Closing the window stops the panes and saves the layout, which the app (or
-  `cpit`) offers to restore. There is no background server.
+  `tayson`) offers to restore. There is no background server.
 
 ## Screens
 
@@ -74,11 +74,11 @@ and Pi accounts turn into Claude accounts.
 | Rules | Rules in `.cockpit/rules.json` linked to code, flagged when it changes here or in another worktree, with their tests | A test runs only once its exact command is approved here; one at a time, stopped after 15 minutes or when the app closes. A pass shows only what the command checks. See "Map, docs and rules" in the main README |
 | Processes | State and sequence diagrams from `docs/architecture/flows`, the code each step names, and a request to copy to an agent that drafts one. States, steps and participants are added, renamed, linked and deleted in place, which edits the page; states can be dragged (kept in `.cockpit/layout.json`) and participants reordered. Marked reviewed by you, flagged when the linked code or the diagram changes. A page's Quint model can be checked from its Model tab, with the steps to a failure shown | The app draws a part of Mermaid and lists the lines it leaves out. “Reviewed” is your word, not a proof. Checking needs Node and Java; it asks before installing Quint, runs one check at a time and stops after 10 minutes |
 | Prompt tree | A graph of a session's prompts and the branches made from them, with the files edited and commands run for each. Updates while the agent works. **Branch from here** continues from an older prompt | See below |
-| Memory & notes | Edit `CLAUDE.md` or `AGENTS.md`, cpit's system prompts and Claude's memory files (`Ctrl+S` saves) | Refuses to save over a file that changed since it was opened |
+| Memory & notes | Edit `CLAUDE.md` or `AGENTS.md`, tayson's system prompts and Claude's memory files (`Ctrl+S` saves) | Refuses to save over a file that changed since it was opened |
 | Transcript editor (from Sessions) | Claude Code only: search, edit a block's text or JSON, delete blocks with their tool results, end a session after a turn (here or as a fork), undo | Nothing is written until **Save**, which keeps a backup. Saving is refused if the file changed since it was opened or the session is open in a pane of this app; close it everywhere else yourself |
-| Settings | Desktop notifications, the dock and wallpaper, removing accounts | Removing asks for the account's name, and keeps a folder cpit did not make. **Copy to…** copies plugins, skills and MCP servers to another Claude Code account: skills and MCP servers with the same name are replaced, chosen plugins are added to the ones it has (refused if a marketplace name stands for two different places), and an account with open panes is refused |
+| Settings | Desktop notifications, the dock and wallpaper, removing accounts | Removing asks for the account's name, and keeps a folder tayson did not make. **Copy to…** copies plugins, skills and MCP servers to another Claude Code account: skills and MCP servers with the same name are replaced, chosen plugins are added to the ones it has (refused if a marketplace name stands for two different places), and an account with open panes is refused |
 
-Not in the app: the terminal editor's pins. Use `cpit` for those.
+Not in the app: the terminal editor's pins. Use `tayson` for those.
 
 ## Branching from an older prompt
 
@@ -105,7 +105,7 @@ prompt, to paste and change. The session branched from is only read.
 
 ## Testing without touching your accounts
 
-Set `CPIT_DATA_DIR` to an empty folder: cpit and the app then keep everything
+Set `CPIT_DATA_DIR` to an empty folder: tayson and the app then keep everything
 there. `CLAUDE_BIN`, `CODEX_BIN` and `PI_BIN` name stand-in programs.
 
 ## Third-party files

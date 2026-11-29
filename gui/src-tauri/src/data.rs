@@ -1,11 +1,11 @@
 //! What the page shows: accounts, folders, sessions and saved layouts, read
-//! with cpit's own code.
+//! with tayson's own code.
 
 use anyhow::{anyhow, Result};
-use claude_cockpit::agent::{self, Agent};
-use claude_cockpit::sidebar::Mode;
-use claude_cockpit::workspace::{self, Start};
-use claude_cockpit::{dirpick, launch, profiles, quota, session, session_label, sessions, worktree};
+use tayson::agent::{self, Agent};
+use tayson::sidebar::Mode;
+use tayson::workspace::{self, Start};
+use tayson::{dirpick, launch, profiles, quota, session, session_label, sessions, worktree};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -42,7 +42,7 @@ pub fn accounts() -> Result<Vec<Account>> {
     Ok(profiles::list_profiles()?
         .into_iter()
         .map(|p| {
-            let stat = claude_cockpit::layout::account_stat(&p.name);
+            let stat = tayson::layout::account_stat(&p.name);
             let usage = quota::load(&p.name).map(|q| Usage {
                 // A window whose reset time has passed counts as empty.
                 five: q.five_pct.filter(|_| q.five_resets_at.map_or(true, |t| t > now_secs())),
@@ -108,7 +108,7 @@ pub fn copy_session(from: &str, to: &str, id: &str) -> Result<usize> {
     if !agent::of(from).can_hand_off() || !agent::of(to).can_hand_off() {
         return Err(anyhow!("handing off is only available between Claude Code accounts"));
     }
-    Ok(claude_cockpit::handoff::copy_session(from, to, id)?.stripped)
+    Ok(tayson::handoff::copy_session(from, to, id)?.stripped)
 }
 
 #[derive(Serialize)]
@@ -116,7 +116,7 @@ pub struct AccountFolder {
     name: String,
     agent: &'static str,
     folder: String,
-    /// The account uses a folder cpit did not make, which removing it keeps.
+    /// The account uses a folder tayson did not make, which removing it keeps.
     external: bool,
 }
 
@@ -298,7 +298,7 @@ pub struct Restored {
     fresh_id: Option<String>,
     shell: bool,
     project: PathBuf,
-    worktree: Option<claude_cockpit::sidebar::WorktreeInfo>,
+    worktree: Option<tayson::sidebar::WorktreeInfo>,
     mode: &'static str,
 }
 

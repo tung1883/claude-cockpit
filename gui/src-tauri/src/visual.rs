@@ -1,8 +1,8 @@
-//! Commands for the Map, Docs, Rules and Processes screens. The work is cpit's own
+//! Commands for the Map, Docs, Rules and Processes screens. The work is tayson's own
 //! (`repomap`, `archdocs`, `rules`); all of it reads the checkout holding the
 //! folder asked about.
 
-use claude_cockpit::{archdocs, flows, models, repomap, rules};
+use tayson::{archdocs, flows, models, repomap, rules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

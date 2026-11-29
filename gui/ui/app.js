@@ -1,5 +1,5 @@
 'use strict';
-// The Cockpit window. Session titles and messages come from transcripts, which
+// The Tayson window. Session titles and messages come from transcripts, which
 // can hold anything, and this page can start programs: all such text goes in as
 // text (see `h`), never as HTML.
 
@@ -547,7 +547,7 @@ async function newPane(preset = {}) {
   }
 
   const box = h('section', { class: 'navy wide', role: 'dialog', 'aria-label': 'New pane' },
-    h('div', { class: 'sh' }, icon('pip', 'pip'), h('h3', {}, 'New pane'),
+    h('div', { class: 'sh' }, icon('brand', 'brand'), h('h3', {}, 'New pane'),
       h('button', { class: 'ghost', onclick: () => { closeLayer(); palette(); } }, icon('i-search'), 'Search all sessions')),
     h('div', { class: 'cols' }, accountsCol, folderCol, sessionCol),
     h('div', { class: 'sf' }, note,
@@ -593,7 +593,7 @@ async function addAccount() {
     existingRow.hidden = !kind.existing;
     existingRow.lastChild.textContent = `Use the login and sessions already in ${kind.existing}`;
     hint.textContent = !kind.installed ? `${kind.title} is not installed on this computer, so its panes cannot start yet.`
-      : existing.checked ? 'cpit reads that folder where it is. Removing the account never deletes it.'
+      : existing.checked ? 'tayson reads that folder where it is. Removing the account never deletes it.'
         : 'The account starts empty. Log in inside its first pane.';
   };
   existing.addEventListener('change', draw);
@@ -857,7 +857,7 @@ function drawEmpty() {
   const signature = `${first}|${state.panes.size}`;
   if (empty.dataset.signature === signature) return;
   empty.dataset.signature = signature;
-  empty.replaceChildren(icon('pip', 'pip'), h('h2', {}, first ? 'Add your first account' : state.panes.size ? 'Every pane is in the rail' : 'No panes yet'),
+  empty.replaceChildren(icon('brand-full', 'brand'), h('h2', {}, first ? 'Add your first account' : state.panes.size ? 'Every pane is in the rail' : 'No panes yet'),
     h('p', {}, first ? 'Each account is a separate login for Claude Code, Codex or Pi.' : state.panes.size ? 'Click a preview above to bring one back.' : `Open a pane to start an agent in ${state.about.cwd}.`),
     h('button', { class: 'go', onclick: () => (first ? addAccount() : newPane()) }, icon('i-plus'), first ? 'Add account' : 'New pane'));
 }
@@ -1032,7 +1032,7 @@ async function start() {
     if (!(await mayLeaveText()) || !(await mayLeaveEditor())) return;
     const running = [...state.panes.values()].filter((p) => !p.dead).length;
     if (running) {
-      const answer = await ask('Quit Cockpit?', `${running} pane${running === 1 ? '' : 's'} will stop. The layout is saved, so you can restore ${running === 1 ? 'it' : 'them'} next time.`,
+      const answer = await ask('Quit Tayson?', `${running} pane${running === 1 ? '' : 's'} will stop. The layout is saved, so you can restore ${running === 1 ? 'it' : 'them'} next time.`,
         [{ label: 'Cancel', value: null }, { label: 'Quit', value: 'quit', primary: true }]);
       if (answer !== 'quit') return;
     }

@@ -93,7 +93,7 @@ pub const RESIZE_NUDGE: Duration = Duration::from_millis(800);
 /// ConPTY re-syncs on the next input and writes the first typed character one
 /// column too far left (`❯ab` instead of `❯ ab`, with the stray character
 /// surviving backspace). Reproduced with bare `claude.exe` in a ConPTY and no
-/// cpit involved: fine after a 4 s wait, broken after 9 s and 20 s; a Ctrl+L
+/// tayson involved: fine after a 4 s wait, broken after 9 s and 20 s; a Ctrl+L
 /// immediately before the first key avoids it every time.
 pub const IDLE_NUDGE: Duration = Duration::from_secs(3);
 
@@ -370,7 +370,7 @@ fn spawn_claude_pane(profile: &str, dir: &std::path::Path, start: &Start, cols: 
     Ok(pane)
 }
 
-/// cpit's main screen as a pane, listed under `profile`.
+/// tayson's main screen as a pane, listed under `profile`.
 fn spawn_home_pane(profile: &str, cwd: &std::path::Path, cols: u16, rows: u16) -> Result<Pane> {
     let requests = workspace::new_track_path().with_extension("open");
     let mut pane = spawn_pane_cmd(launch::home_pty_command(cwd, &requests)?, None, false, profile, cwd, cols, rows)?;
@@ -2547,7 +2547,7 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
     let blocked = panes.iter().filter(|p| p.meta.status == Status::Blocked).count();
     let mut head = format!(
         " {}   shown {}/{}   total {}",
-        ui::color::orange_bold("cpit panels"),
+        ui::color::orange_bold("tayson panels"),
         sidebar::shown_count(panes),
         shown_cap(cols, rows),
         panes.len()

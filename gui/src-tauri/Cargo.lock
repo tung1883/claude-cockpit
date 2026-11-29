@@ -381,49 +381,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "claude-cockpit"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "chrono-tz",
- "crossterm",
- "ctrlc",
- "dirs 5.0.1",
- "portable-pty",
- "proc-macro2",
- "quote",
- "regex",
- "serde",
- "serde_json",
- "sha1",
- "syn 2.0.119",
- "tree-sitter",
- "tree-sitter-java",
- "tree-sitter-python",
- "uuid",
- "vt100",
- "wait-timeout",
- "which",
-]
-
-[[package]]
-name = "cockpit-gui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "claude-cockpit",
- "portable-pty",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "uuid",
- "vt100",
-]
-
-[[package]]
 name = "combine"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3851,6 +3808,49 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "tayson"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "crossterm",
+ "ctrlc",
+ "dirs 5.0.1",
+ "portable-pty",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "syn 2.0.119",
+ "tree-sitter",
+ "tree-sitter-java",
+ "tree-sitter-python",
+ "uuid",
+ "vt100",
+ "wait-timeout",
+ "which",
+]
+
+[[package]]
+name = "tayson-gui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tayson",
+ "uuid",
+ "vt100",
 ]
 
 [[package]]

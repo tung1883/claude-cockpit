@@ -14,8 +14,8 @@ struct Target {
 }
 
 /// What a running Claude Code session puts in the environment of the programs
-/// it starts, to tell them whose they are. cpit may have been started by one
-/// (from its shell); what cpit then starts is not part of that session, and
+/// it starts, to tell them whose they are. tayson may have been started by one
+/// (from its shell); what tayson then starts is not part of that session, and
 /// must not get its id or the token for messaging it. Settings a person might
 /// set themselves, such as `CLAUDE_CODE_NO_FLICKER` or `NO_COLOR`, are left.
 const SESSION_MARKERS: [&str; 12] = [
@@ -80,7 +80,7 @@ pub fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path
     }
     cmd.cwd(cwd);
     cmd.env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
-    // Tells the notify hook scripts that cpit raises its own notifications
+    // Tells the notify hook scripts that tayson raises its own notifications
     // for this pane (see notify.rs), so they stay quiet.
     cmd.env("CPIT_PANES", "1");
     cmd.env(workspace::TRACK_ENV, track);
@@ -141,7 +141,7 @@ pub fn agent_pty_command(account: &str, cwd: &Path, start: &Start, track: &Path)
 /// Whether a pane should force Claude's fullscreen renderer: unless the
 /// profile's settings ask for the classic one. Left to itself, Claude turns
 /// fullscreen off for good after two launches are killed while starting (as
-/// closing a pane or cpit does), and the classic renderer has no scrolling in
+/// closing a pane or tayson does), and the classic renderer has no scrolling in
 /// the transcript view and no "jump to bottom".
 fn wants_fullscreen(settings: Option<&str>) -> bool {
     let tui = settings.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()).and_then(|v| v.get("tui")?.as_str().map(str::to_string));
@@ -216,13 +216,13 @@ pub fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
     let mut cmd = portable_pty::CommandBuilder::new(program);
     drop_markers(&mut cmd);
     cmd.cwd(cwd);
-    // Inherited when cpit itself runs inside a pane; not this pane's.
+    // Inherited when tayson itself runs inside a pane; not this pane's.
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
     cmd
 }
 
-/// PTY command for cpit's own main screen as a pane. It asks for panes by
+/// PTY command for tayson's own main screen as a pane. It asks for panes by
 /// writing to `requests` (see `open.rs`).
 pub(crate) fn home_pty_command(cwd: &Path, requests: &Path) -> Result<portable_pty::CommandBuilder> {
     let mut cmd = portable_pty::CommandBuilder::new(std::env::current_exe()?);
@@ -354,7 +354,7 @@ pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i
     }
     let target = claude_target();
     let mut full_args = args.to_vec();
-    // Cockpit-managed, persisted system-prompt levels (see the Memory action
+    // Tayson-managed, persisted system-prompt levels (see the Memory action
     // and the session action menu) — Claude Code itself has no concept of any
     // of this surviving between launches, only the --append-system-prompt*
     // flags for one invocation. Composed into a single file and appended,
@@ -386,7 +386,7 @@ pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i
         c
     };
     without_markers(&mut cmd).env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
-    // Not a pane: it must not report into one cpit may be running inside.
+    // Not a pane: it must not report into one tayson may be running inside.
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
     if let Some(dir) = cwd {
