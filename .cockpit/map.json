@@ -1,0 +1,34 @@
+{
+  "areas": [
+    { "name": "Desktop page", "paths": ["gui/ui/"] },
+    { "name": "Desktop backend", "paths": ["gui/src-tauri/"] },
+    {
+      "name": "Sessions and transcripts",
+      "paths": [
+        "rust/src/session.rs", "rust/src/sessions.rs", "rust/src/sessiondata.rs", "rust/src/transcript.rs", "rust/src/toc.rs",
+        "rust/src/prompttree.rs", "rust/src/branch.rs", "rust/src/handoff.rs", "rust/src/manage.rs", "rust/src/pins.rs",
+        "rust/src/editor.rs", "rust/src/detail.rs", "rust/src/inspect.rs"
+      ]
+    },
+    {
+      "name": "Accounts and agents",
+      "paths": [
+        "rust/src/profiles.rs", "rust/src/agent.rs", "rust/src/agent_data.rs", "rust/src/quota.rs", "rust/src/account_settings.rs",
+        "rust/src/settings.rs", "rust/src/settings_docs.rs", "rust/src/sync.rs", "rust/src/plugin.rs", "rust/src/launch.rs",
+        "rust/src/statusline.rs", "rust/src/notes.rs", "rust/src/paths.rs", "rust/plugin/"
+      ]
+    },
+    {
+      "name": "Panes and terminal",
+      "paths": [
+        "rust/src/panels.rs", "rust/src/pane_picker.rs", "rust/src/sidebar.rs", "rust/src/workspace.rs", "rust/src/open.rs",
+        "rust/src/dirpick.rs", "rust/src/conpty.rs", "rust/src/osc7501.rs", "rust/src/input.rs", "rust/src/clipboard.rs", "rust/src/notify.rs"
+      ]
+    },
+    { "name": "Terminal screens", "paths": ["rust/src/lib.rs", "rust/src/main.rs", "rust/src/ui.rs", "rust/src/picker.rs", "rust/src/layout.rs"] },
+    { "name": "Understanding the code", "paths": ["rust/src/repomap.rs", "rust/src/archdocs.rs", "rust/src/rules.rs", "rust/src/visualcli.rs"] },
+    { "name": "Git", "paths": ["rust/src/gitview.rs", "rust/src/worktree.rs"] },
+    { "name": "Old JavaScript version", "paths": ["src/", "test/", "bin/", "scripts/"] },
+    { "name": "Experiments", "paths": ["experiments/"] }
+  ]
+}

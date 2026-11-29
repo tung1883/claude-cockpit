@@ -40,7 +40,7 @@ impl Default for NotifyMode {
     }
 }
 
-/// Cockpit-wide feature toggles, persisted once for the whole tool (not
+/// Tayson-wide feature toggles, persisted once for the whole tool (not
 /// per-profile) — a spot to grow on/off switches into.
 #[derive(Serialize, Deserialize)]
 struct Settings {

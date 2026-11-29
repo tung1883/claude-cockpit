@@ -1,0 +1,5 @@
+# GNU ld 2.40 crashes linking Tauri on the GNU toolchain ("internal error:
+# aborting at ldlang.c in compare_section"). lld, which ships with MinGW-w64
+# builds such as WinLibs, links it. Applies to the desktop app only.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "link-arg=-fuse-ld=lld"]

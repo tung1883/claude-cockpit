@@ -1,0 +1,13 @@
+# Throwaway experiment, deliberately outside cpit's crate (see README.md).
+[package]
+name = "ptest"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+crossterm = "0.28"
+portable-pty = "0.9"
+vt100 = "0.15"
+uuid = { version = "1", features = ["v4"] }
+
+[workspace]

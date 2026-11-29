@@ -15,6 +15,9 @@ pub struct SessionFile {
 /// id (e.g. a `--resume <id>` launch arg) rather than an already-loaded
 /// `SessionFile`.
 pub fn session_file_path(profile: &str, session_id: &str) -> Option<PathBuf> {
+    if crate::agent::of(profile) != crate::agent::Agent::Claude {
+        return crate::agent_data::find(&crate::agent::home(profile), session_id);
+    }
     find_in_profile_dir(&paths::profile_dir(profile), session_id)
 }
 
@@ -40,6 +43,17 @@ pub fn find_in_profile_dir(profile_dir: &std::path::Path, session_id: &str) -> O
 /// same directory, same id, different extension.
 pub fn system_prompt_sidecar(session_path: &std::path::Path) -> PathBuf {
     session_path.with_extension("system-prompt.md")
+}
+
+/// A copy of the session in `file` under a new id, which is returned.
+pub fn clone_file(file: &std::path::Path) -> std::io::Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let copy = file.with_file_name(format!("{id}.jsonl"));
+    let text = fs::read_to_string(file)?;
+    let (text, made) = crate::sessiondata::bring_along(file, &copy, text, crate::sessiondata::Part::Whole, |t| t)?;
+    made.write_transcript(&copy, &text)?;
+    crate::layout::invalidate_stats();
+    Ok(id)
 }
 
 /// Deletes a session and all its associated data under the profile directory:
@@ -70,7 +84,10 @@ pub fn delete_session(profile_dir: &std::path::Path, session: &SessionFile) -> s
 /// resumed), and on a busy profile they are more than half of all `.jsonl`
 /// files and most of its directories — walking into them made every screen
 /// pay for hundreds of directory reads.
-fn for_each_session(profile: &str, f: impl FnMut(PathBuf, SystemTime)) {
+fn for_each_session(profile: &str, mut f: impl FnMut(PathBuf, SystemTime)) {
+    if crate::agent::of(profile) != crate::agent::Agent::Claude {
+        return crate::agent_data::for_each_file(&crate::agent::home(profile), &mut f);
+    }
     for_each_session_in(&paths::profile_dir(profile).join("projects"), f)
 }
 
@@ -122,8 +139,9 @@ pub fn session_summary(profile: &str) -> (usize, Option<SystemTime>) {
 /// Session transcripts of a profile, newest first.
 pub fn session_files(profile: &str) -> Vec<SessionFile> {
     let mut result = Vec::new();
+    let claude = crate::agent::of(profile) == crate::agent::Agent::Claude;
     for_each_session(profile, |path, modified| {
-        let id = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let id = if claude { path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default() } else { crate::agent_data::id_of(&path) };
         result.push(SessionFile { id, file: path, modified });
     });
     result.sort_by(|a, b| b.modified.cmp(&a.modified));
@@ -144,6 +162,9 @@ pub struct SessionGroup {
 /// bounded tail slice (recap/last prompt) — those almost always live near
 /// the end of the file anyway, and a preview doesn't need perfect accuracy.
 pub fn session_preview(path: &std::path::Path) -> (String, String) {
+    if let Some(h) = crate::agent_data::header(path) {
+        return (String::new(), crate::agent_data::first_prompt(path, h.agent));
+    }
     let sig = std::fs::metadata(path).ok().map(|m| (modified_ms(&m), m.len()));
     let key = path.to_string_lossy().to_string();
     if let Some((ms, len)) = sig {
@@ -321,6 +342,9 @@ pub fn recent_sessions(groups: &[SessionGroup], n: usize) -> Vec<(usize, usize)>
 /// view slow to open.
 pub fn session_cwd(path: &std::path::Path) -> String {
     use std::io::{BufRead, BufReader};
+    if let Some(h) = crate::agent_data::header(path) {
+        return h.cwd;
+    }
     let Ok(file) = std::fs::File::open(path) else { return String::new() };
     for line in BufReader::new(file).lines().map_while(Result::ok).take(20) {
         if line.is_empty() {
@@ -386,6 +410,9 @@ pub struct Turn {
 /// not auditing it), keeping only actual message text.
 pub fn read_transcript(file: &std::path::Path) -> Vec<Turn> {
     use std::io::BufRead;
+    if let Some(h) = crate::agent_data::header(file) {
+        return crate::agent_data::transcript(file, h.agent);
+    }
     let mut turns = Vec::new();
     let Ok(f) = std::fs::File::open(file) else { return turns };
     let mut reader = std::io::BufReader::with_capacity(1 << 20, f);

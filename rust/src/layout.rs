@@ -81,8 +81,12 @@ pub fn account_lines(profiles: &[Profile], selected: i64, stats: &[Stat]) -> Vec
         let marker = if active { color::orange(crate::ui::glyph::pointer()) } else { " ".to_string() };
         let name = if active { color::orange_bold(&p.name) } else { p.name.clone() };
         let st = &stats[i];
+        let kind = match p.agent {
+            crate::agent::Agent::Claude => String::new(),
+            other => format!("  {}", color::cyan(other.id())),
+        };
         lines.push(format!(
-            " {marker} {}{}{}",
+            " {marker} {}{}{}{kind}",
             pad_to(&name, name_width),
             color::dim(&pad_to(&format!("{:>3} sessions", st.count), 14)),
             color::dim(&st.age),

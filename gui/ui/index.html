@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tayson</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="brand" viewBox="0 0 100 100"><rect x="1" y="1" width="98" height="98" rx="14" fill="#C2372A"/><g transform="translate(13 13) scale(1.233)"><path d="M0 58H28M14 58V2M3 11V2H25V11M0 58V21H6.5V46M28 58V21H21.5V46M34 2H60V10H39M34 20H60V58H34ZM43 10V36H34M51 10V36H60M39 45H55V51H39" fill="none" stroke="#F7E4C8" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"/></g></symbol><symbol id="brand-full" viewBox="0 0 100 100"><rect x="1" y="1" width="98" height="98" rx="5" fill="#C2372A"/><rect x="11.5" y="11.5" width="77" height="77" fill="none" stroke="#F7E4C8" stroke-width="2.6"/><g transform="translate(12.8 12.8) scale(1.24)"><path d="M13.5 2.5V57.5M2.5 14.5V57.5M24.5 14.5V57.5M2.5 57.5H24.5M6.5 57.5V53.5H9.5V49.5H13.5M20.5 57.5V53.5H17.5V49.5H13.5M13.5 2.5H0V6.5H10V10.5H0M13.5 2.5H27V6.5H17V10.5H27M2.5 18.5H10M2.5 26.5H10M2.5 34.5H10M2.5 42.5H10M13.5 22.5H6M13.5 30.5H6M13.5 38.5H6M24.5 18.5H17M24.5 26.5H17M24.5 34.5H17M24.5 42.5H17M13.5 22.5H21M13.5 30.5H21M13.5 38.5H21M33 2.5H60V6.5H37.5V10.5H58.5V14.5M34.5 14.5H58.5V57.5H34.5ZM38.5 18.5V27.25H42.5V36H46.5V44.75H50.5V53.5H54.5M54.5 18.5V27.25H50.5V36H46.5V44.75H42.5V53.5H38.5M34.5 31.5H39.5M34.5 40.5H39.5M34.5 49.5H39.5M58.5 31.5H53.5M58.5 40.5H53.5M58.5 49.5H53.5M46.5 14.5V31M46.5 57.5V49.5" fill="none" stroke="#F7E4C8" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.5-4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <!-- Agent logos: Claude and OpenAI from LobeHub Icons (MIT), Pi from pi.dev/logo-auto.svg. -->
+  <symbol id="i-logo-claude" viewBox="0 0 24 24"><path fill="#D97757" d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"/></symbol>
+  <symbol id="i-logo-openai" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></symbol>
+  <symbol id="i-logo-pi" viewBox="165.29 165.29 469.43 469.43"><path fill="#F09082" d="M165.29 165.29H517.36V400H400V282.65H165.29Z"/><path fill="#4D9ABF" d="M165.29 282.65H282.65V400H400V517.36H282.65V634.72H165.29Z"/><path fill="#F1BE58" d="M517.36 400H634.72V634.72H517.36Z"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 7 5 5-5 5M12 18h8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.500c0 4-6 3-11.500 5.500"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 8h9m5 0h2M4 16h2m5 0h9"/><circle cx="15.5" cy="8" r="2.500"/><circle cx="8.500" cy="16" r="2.500"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="13" r="2"/><path d="M6 7v10M6 9c0 3 3 4 10 4"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="6" rx="2"/><rect x="13" y="15" width="8" height="6" rx="2"/><path d="M7 9v6a3 3 0 0 0 3 3h3M11 6h3a3 3 0 0 1 3 3v6"/></symbol>
+  <symbol id="i-rule" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol>
+  <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 16h10"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></symbol>
+</svg>
+
+<div id="app">
+  <header class="menu" id="menu"></header>
+  <aside class="side glass" id="side"></aside>
+  <main class="main" id="main">
+    <div class="rail" id="rail"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="empty" id="empty"></div>
+    <div class="library" id="library" hidden></div>
+    <div class="branches" id="branches" hidden></div>
+    <div class="two" id="tree" hidden></div>
+    <div class="two" id="memory" hidden></div>
+    <div class="two" id="editor" hidden></div>
+    <div class="two" id="codemap" hidden></div>
+    <div class="two" id="archdocs" hidden></div>
+    <div class="two" id="rulescreen" hidden></div>
+    <div class="two" id="flows" hidden></div>
+    <div class="two" id="settings" hidden></div>
+  </main>
+  <nav class="dock glass" id="dock" aria-label="Dock"></nav>
+  <div id="layers"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</div>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="i18n.js"></script>
+<script src="wallpaper.js"></script>
+<script src="app.js"></script>
+<script src="branches.js"></script>
+<script src="manage.js"></script>
+<script src="tree.js"></script>
+<script src="editor.js"></script>
+<script src="repomap.js"></script>
+<script src="archdocs.js"></script>
+<script src="flows.js"></script>
+<script src="rules.js"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+use crate::agent::Agent;
 use crate::paths;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,14 @@ pub struct Profile {
     pub name: String,
     #[serde(rename = "createdAt")]
     pub created_at: String,
+    /// Which agent the account is for. Accounts made before there was a choice
+    /// are Claude's.
+    #[serde(default)]
+    pub agent: Agent,
+    /// An existing data folder the account uses in place of its own, such as
+    /// a Codex login already set up. tayson never deletes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -62,6 +71,8 @@ pub fn add_profile(name: &str) -> Result<Profile> {
     store.profiles.entry(name.to_string()).or_insert_with(|| Profile {
         name: name.to_string(),
         created_at: chrono::Utc::now().to_rfc3339(),
+        agent: Agent::Claude,
+        home: None,
     });
     fs::create_dir_all(paths::profile_dir(name))?;
     write_store(&store)?;
@@ -81,7 +92,7 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         .profiles
         .get(name)
         .cloned()
-        .ok_or_else(|| anyhow::anyhow!("Unknown profile '{name}'. Run: claude-cockpit add {name}"))
+        .ok_or_else(|| anyhow::anyhow!("Unknown profile '{name}'. Run: tayson add {name}"))
 }
 
 pub fn remove_profile(name: &str) -> Result<(String, std::path::PathBuf)> {
@@ -103,6 +114,9 @@ pub fn remove_profile(name: &str) -> Result<(String, std::path::PathBuf)> {
 /// clobber a statusline the imported config already had configured).
 pub fn install_statusline(name: &str, quiet: bool, only_if_missing: bool) -> Result<bool> {
     let profile = get_profile(name)?;
+    if profile.agent != Agent::Claude {
+        bail!("The statusline is a Claude Code feature; '{name}' is a {} account.", profile.agent.title());
+    }
     let settings_path = paths::profile_dir(&profile.name).join("settings.json");
     let mut settings: serde_json::Value = if settings_path.exists() {
         let raw = fs::read_to_string(&settings_path).with_context(|| format!("Cannot read {}", settings_path.display()))?;
@@ -119,7 +133,7 @@ pub fn install_statusline(name: &str, quiet: bool, only_if_missing: bool) -> Res
     } else {
         serde_json::json!({})
     };
-    let exe = std::env::current_exe().unwrap_or_else(|_| "cpit".into());
+    let exe = std::env::current_exe().unwrap_or_else(|_| "tayson".into());
     settings["statusLine"] = serde_json::json!({
         "type": "command",
         "command": format!("\"{}\" statusline", exe.display()),
@@ -138,6 +152,33 @@ pub fn create_account(name: &str) -> Result<Profile> {
     let profile = add_profile(name)?;
     let _ = install_statusline(&profile.name, true, false);
     Ok(profile)
+}
+
+/// A new account for `agent`. `home` points a Codex or Pi account at an
+/// existing data folder (its login and sessions) instead of a fresh one;
+/// nothing is copied. An account that already exists is left as it is.
+pub fn create_agent_account(name: &str, agent: Agent, home: Option<&std::path::Path>) -> Result<Profile> {
+    if let Some(existing) = list_profiles()?.into_iter().find(|p| p.name.eq_ignore_ascii_case(name)) {
+        bail!("An account named '{}' already exists.", existing.name);
+    }
+    if let Some(home) = home {
+        if agent == Agent::Claude {
+            bail!("A Claude account keeps its own folder; use import to copy an existing setup.");
+        }
+        if !home.is_dir() {
+            bail!("Folder not found: {}", home.display());
+        }
+    }
+    add_profile(name)?;
+    let mut store = read_store()?;
+    let entry = store.profiles.get_mut(name).context("the new account disappeared")?;
+    entry.agent = agent;
+    entry.home = home.map(|h| h.to_string_lossy().to_string());
+    write_store(&store)?;
+    if agent == Agent::Claude {
+        let _ = install_statusline(name, true, false);
+    }
+    get_profile(name)
 }
 
 /// Copy an existing Claude Code config (default: ~/.claude + ~/.claude.json)

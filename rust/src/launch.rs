@@ -1,3 +1,4 @@
+use crate::agent::{self, Agent};
 use crate::workspace::{self, Start};
 use crate::{notes, paths, plugin, session, ui};
 use anyhow::Result;
@@ -12,6 +13,40 @@ struct Target {
     shell: bool,
 }
 
+/// What a running Claude Code session puts in the environment of the programs
+/// it starts, to tell them whose they are. tayson may have been started by one
+/// (from its shell); what tayson then starts is not part of that session, and
+/// must not get its id or the token for messaging it. Settings a person might
+/// set themselves, such as `CLAUDE_CODE_NO_FLICKER` or `NO_COLOR`, are left.
+const SESSION_MARKERS: [&str; 12] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+    "AI_AGENT",
+];
+
+fn drop_markers(cmd: &mut portable_pty::CommandBuilder) {
+    for name in SESSION_MARKERS {
+        cmd.env_remove(name);
+    }
+}
+
+/// `drop_markers` for a program that takes over the terminal.
+pub(crate) fn without_markers(cmd: &mut Command) -> &mut Command {
+    for name in SESSION_MARKERS {
+        cmd.env_remove(name);
+    }
+    cmd
+}
+
 /// Same resolved Claude binary as `launch()`, but as a `portable_pty`
 /// CommandBuilder instead of a `std::process::Command` — for panels.rs,
 /// which needs a PTY-attached child rather than one that simply inherits
@@ -19,20 +54,8 @@ struct Target {
 /// `launch()` does (the per-session one only when resuming); returns the temp
 /// file's path alongside so the caller can delete it when the pane closes.
 /// `track` is where the session reports its id (see `workspace.rs`).
-pub(crate) fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path) -> (portable_pty::CommandBuilder, Option<PathBuf>) {
-    let target = claude_target();
-    let mut cmd = if target.shell {
-        let mut c = portable_pty::CommandBuilder::new("cmd");
-        c.arg("/C");
-        c.arg(&target.command);
-        c
-    } else {
-        let mut c = portable_pty::CommandBuilder::new(&target.command);
-        for p in &target.prefix {
-            c.arg(p);
-        }
-        c
-    };
+pub fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path) -> (portable_pty::CommandBuilder, Option<PathBuf>) {
+    let mut cmd = pty_builder(claude_target());
     let resumed = match start {
         Start::Resume(id) => {
             cmd.arg("--resume");
@@ -57,7 +80,7 @@ pub(crate) fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track
     }
     cmd.cwd(cwd);
     cmd.env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
-    // Tells the notify hook scripts that cpit raises its own notifications
+    // Tells the notify hook scripts that tayson raises its own notifications
     // for this pane (see notify.rs), so they stay quiet.
     cmd.env("CPIT_PANES", "1");
     cmd.env(workspace::TRACK_ENV, track);
@@ -70,19 +93,115 @@ pub(crate) fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track
     (cmd, sysprompt)
 }
 
+fn pty_builder(target: &Target) -> portable_pty::CommandBuilder {
+    let mut cmd = bare_pty_builder(target);
+    drop_markers(&mut cmd);
+    cmd
+}
+
+fn bare_pty_builder(target: &Target) -> portable_pty::CommandBuilder {
+    if target.shell {
+        let mut c = portable_pty::CommandBuilder::new("cmd");
+        c.arg("/C");
+        c.arg(&target.command);
+        c
+    } else {
+        let mut c = portable_pty::CommandBuilder::new(&target.command);
+        for p in &target.prefix {
+            c.arg(p);
+        }
+        c
+    }
+}
+
+/// The command for a pane of `account`, whatever its agent, plus the temp
+/// system-prompt file to delete when the pane closes (Claude only).
+pub fn agent_pty_command(account: &str, cwd: &Path, start: &Start, track: &Path) -> Result<(portable_pty::CommandBuilder, Option<PathBuf>)> {
+    let kind = agent::of(account);
+    if kind == Agent::Claude {
+        return Ok(claude_pty_command(account, cwd, start, track));
+    }
+    let mut cmd = pty_builder(&other_target(kind)?);
+    for arg in kind.start_args(&agent::home(account)) {
+        cmd.arg(arg);
+    }
+    if let Start::Resume(id) = start {
+        for arg in agent::resume_args(account, id) {
+            cmd.arg(arg);
+        }
+    }
+    cmd.cwd(cwd);
+    cmd.env(kind.home_env(), agent::home(account));
+    cmd.env("CPIT_PANES", "1");
+    cmd.env_remove(workspace::TRACK_ENV);
+    cmd.env_remove(crate::open::HOME_PANE_ENV);
+    Ok((cmd, None))
+}
+
 /// Whether a pane should force Claude's fullscreen renderer: unless the
 /// profile's settings ask for the classic one. Left to itself, Claude turns
 /// fullscreen off for good after two launches are killed while starting (as
-/// closing a pane or cpit does), and the classic renderer has no scrolling in
+/// closing a pane or tayson does), and the classic renderer has no scrolling in
 /// the transcript view and no "jump to bottom".
 fn wants_fullscreen(settings: Option<&str>) -> bool {
     let tui = settings.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()).and_then(|v| v.get("tui")?.as_str().map(str::to_string));
     tui.as_deref() != Some("default")
 }
 
+/// Whether the agent's program can be found.
+pub fn installed(kind: Agent) -> bool {
+    match kind {
+        Agent::Claude => std::env::var_os("CLAUDE_BIN").is_some() || which::which("claude").is_ok(),
+        other => other_target(other).is_ok(),
+    }
+}
+
+/// How to start Codex or Pi; an error saying so when it is not installed.
+/// `CODEX_BIN` / `PI_BIN` name the program when it is somewhere unusual.
+fn other_target(kind: Agent) -> Result<Target> {
+    let env = format!("{}_BIN", kind.id().to_uppercase());
+    if let Ok(bin) = std::env::var(&env) {
+        let lower = bin.to_lowercase();
+        return Ok(Target { command: PathBuf::from(&bin), prefix: vec![], shell: lower.ends_with(".cmd") || lower.ends_with(".bat") });
+    }
+    resolve_shim(kind.id()).ok_or_else(|| anyhow::anyhow!("{} is not installed (no `{}` on PATH). Install it, or set {env}.", kind.title(), kind.id()))
+}
+
+/// The program behind `name` on PATH. On Windows an npm `.cmd` shim is looked
+/// through to the `.exe` or script it runs, so Ctrl+C does not end up at
+/// cmd.exe's "Terminate batch job (Y/N)?".
+fn resolve_shim(name: &str) -> Option<Target> {
+    if !cfg!(windows) {
+        return which::which(name).ok().map(|command| Target { command, prefix: vec![], shell: false });
+    }
+    let marker_re = Regex::new(r#"(?i)%[~a-z0-9]*dp0%[\\/]?([^"'\s]+?\.(?:exe|js))"#).unwrap();
+    for found in which::which_all(name).into_iter().flatten() {
+        let ext = found.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        if ext == "exe" {
+            return Some(Target { command: found, prefix: vec![], shell: false });
+        }
+        if !matches!(ext.as_str(), "cmd" | "bat" | "ps1") {
+            continue;
+        }
+        let dir = found.parent().unwrap_or(Path::new("."));
+        let text = std::fs::read_to_string(&found).unwrap_or_default();
+        // The script it runs is the last thing the shim names.
+        let script = marker_re.captures_iter(&text).map(|c| dir.join(&c[1])).filter(|p| p.exists() && !p.ends_with("node.exe")).last();
+        if let Some(hit) = script {
+            if hit.extension().is_some_and(|e| e.eq_ignore_ascii_case("js")) {
+                let node = which::which("node").unwrap_or_else(|_| PathBuf::from("node"));
+                return Some(Target { command: node, prefix: vec![hit], shell: false });
+            }
+            return Some(Target { command: hit, prefix: vec![], shell: false });
+        }
+        return Some(Target { command: found, prefix: vec![], shell: true });
+    }
+    None
+}
+
 /// PTY command for a plain interactive shell in `cwd` (same shell choice as
 /// `open_shell`), for hosting in a split pane.
-pub(crate) fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
+pub fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
     let program = if cfg!(windows) {
         if which::which("pwsh").is_ok() {
             "pwsh".to_string()
@@ -95,17 +214,19 @@ pub(crate) fn shell_pty_command(cwd: &Path) -> portable_pty::CommandBuilder {
         std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into())
     };
     let mut cmd = portable_pty::CommandBuilder::new(program);
+    drop_markers(&mut cmd);
     cmd.cwd(cwd);
-    // Inherited when cpit itself runs inside a pane; not this pane's.
+    // Inherited when tayson itself runs inside a pane; not this pane's.
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
     cmd
 }
 
-/// PTY command for cpit's own main screen as a pane. It asks for panes by
+/// PTY command for tayson's own main screen as a pane. It asks for panes by
 /// writing to `requests` (see `open.rs`).
 pub(crate) fn home_pty_command(cwd: &Path, requests: &Path) -> Result<portable_pty::CommandBuilder> {
     let mut cmd = portable_pty::CommandBuilder::new(std::env::current_exe()?);
+    drop_markers(&mut cmd);
     cmd.cwd(cwd);
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env(crate::open::HOME_PANE_ENV, requests);
@@ -213,9 +334,27 @@ pub fn launch(profile: &str, args: &[String]) -> Result<i32> {
 /// Like `launch`, but runs Claude with `cwd` as its working directory (the
 /// cockpit's own folder when `None`).
 pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i32> {
+    let kind = agent::of(profile);
+    if kind != Agent::Claude {
+        let target = other_target(kind)?;
+        let mut cmd = if target.shell {
+            let mut c = Command::new("cmd");
+            c.arg("/C").arg(&target.command);
+            c
+        } else {
+            let mut c = Command::new(&target.command);
+            c.args(&target.prefix);
+            c
+        };
+        without_markers(&mut cmd).args(kind.start_args(&agent::home(profile))).args(args).env(kind.home_env(), agent::home(profile)).env_remove(workspace::TRACK_ENV).env_remove(crate::open::HOME_PANE_ENV);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
+        return Ok(cmd.status().map(|s| s.code().unwrap_or(0))?);
+    }
     let target = claude_target();
     let mut full_args = args.to_vec();
-    // Cockpit-managed, persisted system-prompt levels (see the Memory action
+    // Tayson-managed, persisted system-prompt levels (see the Memory action
     // and the session action menu) — Claude Code itself has no concept of any
     // of this surviving between launches, only the --append-system-prompt*
     // flags for one invocation. Composed into a single file and appended,
@@ -246,8 +385,8 @@ pub fn launch_in(profile: &str, args: &[String], cwd: Option<&Path>) -> Result<i
         c.args(&target.prefix).args(&full_args);
         c
     };
-    cmd.env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
-    // Not a pane: it must not report into one cpit may be running inside.
+    without_markers(&mut cmd).env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
+    // Not a pane: it must not report into one tayson may be running inside.
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
     if let Some(dir) = cwd {
@@ -312,7 +451,7 @@ pub fn open_shell(cwd: &Path) -> Result<()> {
     } else {
         Command::new(std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()))
     };
-    cmd.current_dir(cwd);
+    without_markers(&mut cmd).current_dir(cwd);
     match cmd.status() {
         Ok(_) => Ok(()),
         Err(error) => {
@@ -349,6 +488,24 @@ mod tests {
         std::fs::write(root.join(".cockpit-system-prompt.md"), "theirs").unwrap();
         assert_eq!(project_prompt(&deeper).as_deref(), Some("theirs"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn panes_do_not_belong_to_the_session_that_started_cpit() {
+        for name in SESSION_MARKERS {
+            std::env::set_var(name, "theirs");
+        }
+        std::env::set_var("NO_COLOR", "1");
+        let target = Target { command: PathBuf::from("x"), prefix: vec![], shell: false };
+        let panes = [pty_builder(&target), shell_pty_command(Path::new(".")), home_pty_command(Path::new("."), Path::new("r")).unwrap()];
+        for cmd in panes {
+            assert!(SESSION_MARKERS.iter().all(|name| cmd.get_env(name).is_none()));
+            assert!(cmd.get_env("NO_COLOR").is_some(), "a person's own setting stays");
+        }
+        for name in SESSION_MARKERS {
+            std::env::remove_var(name);
+        }
+        std::env::remove_var("NO_COLOR");
     }
 
     #[test]

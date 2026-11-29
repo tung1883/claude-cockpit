@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit idea list</title>
+<style>
+:root{--bg:#f2f3f8;--card:#fff;--ink:#1b2030;--dim:#667087;--line:rgba(30,40,80,.11);--violet:#6d5ef5;--live:#138a60;--amber:#a96a08;--blue:#2563c9;--soft:rgba(109,94,245,.09)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1016;--card:#171b25;--ink:#e8ecf8;--dim:#98a2bc;--line:rgba(255,255,255,.1);--violet:#9d90ff;--live:#46d6a0;--amber:#ffbd5c;--blue:#79adff;--soft:rgba(139,123,255,.14)}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.55 "Hanken Grotesk",-apple-system,"Segoe UI",system-ui,sans-serif;padding:28px 16px 60px}
+main{max-width:1020px;margin:0 auto}
+h1{font-size:28px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:4px 0 18px}
+.pitch{border-radius:18px;padding:18px 20px;color:#fff;background:radial-gradient(70% 140% at 0% 0%,#5b8cff,transparent 65%),radial-gradient(60% 140% at 100% 20%,#b46bff,transparent 62%),radial-gradient(70% 120% at 40% 130%,#12c2a5,transparent 62%),#0e1630}
+.pitch small{opacity:.8;font-weight:700}
+.pitch p{font-size:19px;font-weight:800;margin-top:4px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips b{font-size:12px;color:var(--dim);width:44px}
+button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 13px;cursor:pointer}
+button.on{background:var(--violet);border-color:var(--violet);color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.count{font-size:12.5px;color:var(--dim)}
+h2{font-size:19px;font-weight:800;margin:24px 0 8px;display:flex;gap:10px;align-items:baseline}
+h2 small{font-size:12.5px;color:var(--dim);font-weight:600}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:8px}
+.item .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item h3{font-size:15.5px;font-weight:800;margin-right:auto}
+.item p{margin-top:3px}
+.item .note{color:var(--dim);font-size:13.5px;margin-top:3px}
+.tag{font-size:11.5px;font-weight:800;border-radius:99px;padding:2px 9px;white-space:nowrap;border:1px solid currentColor}
+.you{color:var(--blue)}.me{color:var(--violet)}
+.st{color:var(--dim)}.st.built{color:var(--live)}.st.mock{color:var(--amber)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-top:12px}
+.panel ol,.panel ul{padding-left:20px}
+.panel li{margin:5px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--dim)}
+a{color:var(--violet)}
+.empty{color:var(--dim);padding:24px 0}
+@media print{.bar{display:none}.item{break-inside:avoid}body{padding:0}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cockpit idea list</h1>
+  <p class="sub">Everything proposed since we started talking about a GUI, as of 27 November 2026.</p>
+
+  <div class="pitch"><small>Working pitch</small><p>cpit shows what changed, which promises are at risk, and what evidence you have.</p></div>
+
+  <div class="panel">
+    <b>Suggested first release:</b> reliable multi-agent work, branches with diffs, and basic Receipts. Add other tools when a real workflow shows you need them.
+  </div>
+
+  <div class="bar">
+    <div class="chips" id="who"><b>From</b></div>
+    <div class="chips" id="area"><b>Topic</b></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <div id="list"></div>
+
+  <h2>Suggested order <small>my recommendation, not decided</small></h2>
+  <div class="panel">
+    <ol>
+      <li><b>Test before building:</b> from a few past sessions, report changed files → requests → later checks → gaps. See whether changes can be linked to prompts accurately.</li>
+      <li><b>Separate the core from the terminal screens</b> and put Claude behind an agent adapter. Both the GUI and other agents need this.</li>
+      <li><b>GUI:</b> Studio design with real terminals (Tauri and xterm.js).</li>
+      <li><b>Branches and diffs</b>, then basic <b>Receipts</b> and "Why?".</li>
+      <li><b>Basic Codex support:</b> accounts, panes, new sessions and resume.</li>
+      <li><b>Check runner</b>, followed by dependency scanning and property tests.</li>
+      <li><b>Promises:</b> trial the statechart skill on handoff first. If it finds nothing useful and clarifies no rules, rethink it.</li>
+      <li><b>Later, when needed:</b> prompt tree, change map, more agents, profiling, fuzzing, DevOps tools and infrastructure maps.</li>
+    </ol>
+  </div>
+
+  <h2>Token costs</h2>
+  <div class="panel scroll">
+    <table>
+      <tr><th>No AI tokens</th><th>Uses AI tokens</th></tr>
+      <tr><td>Reading session files, ordering edits and test runs, basic Receipts</td><td>Explaining why something changed, judging whether a test covers a request</td></tr>
+      <tr><td>Branch graphs, diffs, trial merges, basic prompt tree</td><td>One agent challenging another's model</td></tr>
+      <tr><td>Rerunning an existing model, tests, scans and benchmarks</td><td>Having an agent write or update models and tests, or diagnose failures</td></tr>
+    </table>
+    <p style="margin-top:8px;color:var(--dim)">Local checks still use computer time and disk space. Development done with an AI assistant also uses tokens.</p>
+  </div>
+
+  <h2>Open questions</h2>
+  <div class="panel">
+    <ul>
+      <li>Can a change be linked reliably to the prompt that caused it, especially for shell-script edits and agents sharing a folder?</li>
+      <li>Does Codex handoff between accounts work? It is untested.</li>
+      <li>Keep the dock, or remove it? It repeats actions found in the top bar and sidebar.</li>
+      <li>Have you hit port, database or setup clashes between worktrees often enough to justify environment setup?</li>
+    </ul>
+  </div>
+
+  <h2>Files and references</h2>
+  <div class="panel">
+    <ul>
+      <li><a href="studio-stage.html">studio-stage.html</a>: the current Studio mockup, including Prompt tree and Branches</li>
+      <li><a href="gui-mockups.html">gui-mockups.html</a>: the first three mockups</li>
+      <li><a href="https://github.com/cursor/plugins/tree/main/pstack/skills/statechart">Cursor statechart skill</a></li>
+      <li><a href="https://dl.acm.org/doi/10.1145/3772363.3798792">Branchat study</a> and <a href="https://arxiv.org/html/2605.15848v2">branching conversation field study</a> (seen only as search summaries)</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+const WHO = {you:'Your idea', me:'My suggestion'};
+const STATUS = {built:'Exists today', mock:'Mockup', idea:'Idea only'};
+/* [topic, from, status, title, what, note] */
+const ideas = [
+['GUI app','you','mock','A GUI app for cpit','The terminal app has grown large, so give it a graphical one with a cute, Apple-like look.',''],
+['GUI app','me','mock','Three design directions','Studio (sidebar and tiles), Bento (home screen with cards) and Focus (one large session).','You chose Studio.'],
+['GUI app','you','mock','Studio, polished like your Stage design','Aurora wallpaper, frosted glass, window rail, dark terminals, violet focus ring and Stage fonts.',''],
+['GUI app','me','mock','Hidden panes as a window rail','Show background panes as small previews above the tiled ones.',''],
+['GUI app','me','mock','Search with Ctrl+K','One box for sessions and actions.',''],
+['GUI app','me','mock','Usage window and limit notice','Account usage at a glance, with a Hand off button when a limit is reached.',''],
+['GUI app','me','mock','Dock','A Stage-style bar for the main actions.','It repeats other controls. I suggested removing it or the sidebar Library.'],
+['GUI app','you','mock','Closable dock','An × closes the dock; a top-bar button brings it back.','The real app should remember the choice.'],
+['GUI app','me','idea','Real terminals first','Run Claude Code unchanged in xterm.js, inside a Tauri app that reuses the Rust code.','A custom chat interface would mean rebuilding permission prompts, slash commands and more.'],
+
+['Agents','you','idea','Support other agents','Codex, Pi and others.','Terminal agents can go in panes with a small launch change. Sessions, limits and handoff are harder.'],
+['Agents','me','idea','One adapter per agent','Launch, resume, sessions, limits, status and a list of supported features. Hide what an agent lacks.','Keep plugins, skills, MCP sync, settings and /toc Claude-only at first. Keep transcript editing Claude-only too.'],
+['Agents','me','idea','Codex first','Accounts and resume, then session search, usage meters and limit alerts.','Codex session files on your PC include usage percentage and reset time. Handoff is unproven. Pi comes later.'],
+['Agents','me','idea','"Continue in Codex"','Start another agent with a summary and the working folder instead of converting sessions.','Uses tokens and may lose details.'],
+
+['Standing out','you','idea','Unique features beyond pane management','Many agent wrappers exist, so cpit needs something of its own.','Panes, status and repo graphs alone are unlikely to be enough.'],
+['Standing out','you','idea','Visualise the repo and software','Graphs and state machines. Formal verification as a possible trend to use.','Other code-graph tools exist. Generated diagrams can be wrong.'],
+['Standing out','me','idea','Receipts','For each change, show what was checked afterward and what was not. Warn when code changed after tests ran.','The basic version needs no tokens. A passing test does not prove the code is correct.'],
+['Standing out','me','idea','Change map','Graph only what the agent changed and what it may affect, coloured by evidence, to show where to review first.',''],
+['Standing out','me','idea','"Why is this here?"','Click a line to see the prompt, the agent\'s explanation and later checks.','Depends on linking changes to prompts accurately.'],
+['Standing out','me','idea','Collision radar','Warn when agents change the same file or related code, even in separate worktrees.','"Related code" is harder than same-file detection.'],
+['Standing out','me','idea','Accuracy trial before the GUI','A read-only report from past sessions, compared with what you know happened.','Shell edits may need snapshots around each tool call.'],
+
+['Prompts and Git','you','mock','Prompt tree','Show prompts as a tree with their branches.','Small studies suggest it helps people revisit and explore. Nothing found shows it is the best. Deep trees get cluttered.'],
+['Prompts and Git','me','mock','Prompts linked to code','Each prompt shows changed files, receipts and account handoffs. Keep rewinding chat separate from restoring code.','Restoring code needs a snapshot saved at the time.'],
+['Prompts and Git','me','idea','Keep the tree manageable','Collapse inactive branches; filter by current path or changed code.',''],
+['Prompts and Git','you','mock','Git branches and diffs','Visualise branches and what changed in them.','I suggest building this before the prompt tree.'],
+['Prompts and Git','me','mock','Account history, "Why?" and conflict warning','Show who made each change, link it to prompts, and warn using a trial merge.','A clean trial merge does not mean the combined code works. Uncommitted work needs extra handling.'],
+
+['Behaviour checks','you','idea','Statecharts with the Cursor skill','The agent writes a TLA+ model, TLC checks it, and Mermaid shows states and bug paths.','I read the instructions but have not run it. It checks the model, not the code. Check its licence before bundling.'],
+['Behaviour checks','you','idea','Expand the statechart idea','Build more of cpit around this approach.',''],
+['Behaviour checks','me','idea','Behaviour tab','Clickable bug paths, evidence levels, outdated warnings, links and stated gaps.','Integrate the existing skill before building a checker.'],
+['Behaviour checks','me','idea','Promises','Plain-language rules you approve. Ask before an agent weakens or removes one; review model changes too.','A bet for the standout feature.'],
+['Behaviour checks','me','idea','Bug paths become tests','Turn a reproduced path into a regression test.',''],
+['Behaviour checks','me','idea','Check real runs against the model','Record events and check that the model allows the sequence (trace checking).','A bet for the standout feature, with Promises. Needs event recording and only covers observed runs. The technique already exists.'],
+['Behaviour checks','me','idea','Behaviour changes between branches','Show added and removed paths and promises at risk.','Only as accurate as both models.'],
+['Behaviour checks','me','idea','Check behaviour before coding','Agree states and rules for risky features before the agent builds them.',''],
+['Behaviour checks','me','idea','Check combined branches','Update the model for merged code and check it again.',''],
+['Behaviour checks','me','idea','A second agent challenges the model','One writes it; another questions its assumptions.','Uses tokens. Agreement is not proof.'],
+['Behaviour checks','me','idea','Verus or Dafny later','Stronger evidence for suitable code.','Weak rules can pass while meaning little.'],
+
+['Testing','you','idea','Fuzzing, property-based and deterministic testing','Add tooling for deeper testing.','These overlap but differ. Deterministic simulation often needs code designed for it.'],
+['Testing','me','idea','Check runner and check packs','Run existing tools; record command, version, code state, result, repeat evidence, coverage and staleness.','Do not build the testing engines. Start here.'],
+['Testing','me','idea','Property tests from Promises','Save failing inputs or seeds and turn them into regression tests.','First trial: random pane open, detach, resume, fail and close actions.'],
+
+['Performance','you','idea','Optimisation tooling','Hot paths, benchmarking and data-oriented design.',''],
+['Performance','me','idea','Measure, change, measure again','Flame graphs and repeated benchmark comparisons beside branch diffs.','Keep data-layout changes only when measurements justify them. Possible tools: samply, perf, Criterion, hyperfine.'],
+
+['Security','you','idea','CVE tracking','Track known vulnerabilities.',''],
+['Security','you','idea','Infrastructure visualisation','Show the project\'s infrastructure.',''],
+['Security','me','idea','Dependency, secret and code scans','Show new findings, fixed versions and dependency paths. Possible tools: OSV-Scanner, cargo-audit, Gitleaks, Semgrep.','A clean scan does not prove the app is secure.'],
+['Security','me','idea','Configured-infrastructure map','Build from Docker Compose or Terraform files; highlight public access and permissions.','The running system may differ.'],
+['Security','me','idea','Run checks safely','Use isolation and resource limits, no production credentials, and approval for installs or network access.',''],
+
+['DevOps','you','idea','DevOps tooling','Ideas for development operations.','My focus: problems that get worse with several agents.'],
+['DevOps','','built','Git worktrees for panes','Create on a new branch, choose name and base, restore, keep or remove; removal is blocked when changes are uncommitted.','Already in cpit. Listed here so it is not mistaken for a new idea.'],
+['DevOps','me','idea','Environment setup for existing worktrees','Setup commands first (shown for approval); later ports, databases, containers and leftover processes.','Not automatically a security sandbox. cpit itself may need little of this.'],
+['DevOps','me','idea','CI failures sent to agents','Show the failed step, log and commits since the last pass; reproduce locally or send to an agent.','Local reproduction may not match CI.'],
+['DevOps','me','idea','Ready-to-merge summary','CI, tests, promise changes, untried behaviour and conflicts in one place.','Branch protection should still enforce required checks.'],
+['DevOps','me','idea','Where is this change running?','Link deployments to commits and show changes since the last one.','A successful deploy job does not guarantee what is running now.'],
+['DevOps','me','idea','Approval for risky actions','Show target, action and effect before deployments, migrations or deletions.','Real protection needs restricted permissions enforced outside the agent.'],
+];
+
+/* Existing features show no "from" tag and are left out of the From filters. */
+const pick = {who:'all', area:'all'};
+const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const areas = [...new Set(ideas.map(i => i[0]))];
+function chips(id, options){
+  const box = document.getElementById(id);
+  for (const [value, label] of [['all','All'], ...options]) {
+    const b = document.createElement('button');
+    b.textContent = label; b.dataset.v = value;
+    b.className = value === 'all' ? 'on' : '';
+    b.onclick = () => { pick[id] = value; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+    box.appendChild(b);
+  }
+}
+function draw(){
+  const shown = ideas.filter(i => (pick.who === 'all' || (i[2] !== 'built' && i[1] === pick.who)) && (pick.area === 'all' || i[0] === pick.area));
+  document.getElementById('count').textContent = shown.length + ' of ' + ideas.length + ' entries';
+  document.getElementById('list').innerHTML = areas.map(a => {
+    const rows = shown.filter(i => i[0] === a);
+    return rows.length ? `<h2>${a} <small>${rows.length}</small></h2>` + rows.map(([, who, st, title, what, note]) =>
+      `<article class="item"><div class="top"><h3>${esc(title)}</h3>${st === 'built' ? '' : `<span class="tag ${who}">${WHO[who]}</span>`}<span class="tag st ${st}">${STATUS[st]}</span></div><p>${esc(what)}</p>${note ? `<p class="note">${esc(note)}</p>` : ''}</article>`).join('') : '';
+  }).join('') || '<p class="empty">No entries match both filters.</p>';
+}
+chips('who', [['you','Your ideas'], ['me','My suggestions']]);
+chips('area', areas.map(a => [a, a]));
+draw();
+</script>
+</body>
+</html>

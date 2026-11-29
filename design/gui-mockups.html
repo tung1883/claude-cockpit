@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit GUI mockups</title>
+<style>
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+  --page:#eef0f5; --ink:#1d1d1f; --ink2:#6e6e78; --ink3:#a1a1ac;
+  --win:#fbfbfd; --card:#ffffff; --soft:#f2f2f7; --line:rgba(20,20,40,.09);
+  --glass:rgba(255,255,255,.62); --glassline:rgba(255,255,255,.75);
+  --term:#ffffff; --termink:#2c2c34;
+  --blue:#3b82f6; --peach:#ff8f6b; --mint:#2fbf8f; --lilac:#9b7bf0; --butter:#e9a92b; --pink:#f0709d; --red:#f0524f;
+  --shadow:0 30px 70px -20px rgba(40,40,90,.35),0 4px 14px rgba(40,40,90,.08);
+}
+body.dark{
+  --page:#101014; --ink:#f4f4f7; --ink2:#a5a5b2; --ink3:#6c6c79;
+  --win:#1c1c21; --card:#26262d; --soft:#2d2d35; --line:rgba(255,255,255,.09);
+  --glass:rgba(44,44,54,.62); --glassline:rgba(255,255,255,.10);
+  --term:#18181d; --termink:#dcdce4;
+  --shadow:0 30px 70px -20px rgba(0,0,0,.7),0 4px 14px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font:13px/1.45 var(--font);min-height:100vh;padding:18px 16px 40px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* page chrome */
+.top{max-width:1280px;margin:0 auto 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top h1{font:700 18px var(--round);margin-right:auto}
+.seg{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:6px 14px;border-radius:9px;color:var(--ink2);font-weight:600}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.14)}
+.note{max-width:1280px;margin:0 auto 14px;color:var(--ink2)}
+.note b{color:var(--ink)}
+.stage{max-width:1280px;margin:0 auto;position:relative;overflow:hidden}
+.mock{width:1280px;height:800px;transform-origin:top left;display:none}
+.mock.on{display:block}
+.tradeoffs{max-width:1280px;margin:16px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.tradeoffs div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.tradeoffs h3{font:700 13px var(--round);margin-bottom:4px}
+.tradeoffs p{color:var(--ink2)}
+
+/* shared parts */
+.window{width:100%;height:100%;border-radius:18px;overflow:hidden;box-shadow:var(--shadow);background:var(--win);border:1px solid var(--line);position:relative}
+.lights{display:flex;gap:8px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.av{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font:800 12px var(--round);color:#fff;flex:none}
+.work{--a:var(--peach)}.personal{--a:var(--lilac)}.studio{--a:var(--mint)}.spare{--a:var(--butter)}
+.av{background:var(--a)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--c,var(--ink3)) 16%,transparent);color:var(--c,var(--ink2))}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.working{--c:var(--blue)}.done{--c:var(--mint)}.blocked{--c:var(--butter)}.limit{--c:var(--red)}.idle{--c:var(--ink3)}
+.bar{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;width:var(--v);background:var(--a,var(--blue));border-radius:9px}
+.btn{padding:6px 13px;border-radius:10px;background:var(--soft);font-weight:600;white-space:nowrap}
+.btn.primary{background:var(--blue);color:#fff;box-shadow:0 4px 12px -4px var(--blue)}
+.term{font:12px/1.65 var(--mono);color:var(--termink);white-space:pre-wrap;overflow:hidden}
+.term .u{color:var(--ink);font-weight:700}.term .d{color:var(--ink3)}.term .g{color:var(--mint)}.term .r{color:var(--red)}.term .o{color:var(--peach)}
+.prompt{border:1px solid var(--line);border-radius:12px;padding:8px 12px;color:var(--ink3);display:flex;justify-content:space-between;background:var(--soft);font:12px var(--mono)}
+.jump{align-self:center;font-size:11px;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--win);font-weight:600}
+.scrim{position:absolute;inset:0;background:rgba(20,20,35,.28);backdrop-filter:blur(3px);z-index:20;display:none}
+.scrim.on{display:block}
+.mascot{width:34px;height:34px;flex:none}
+kbd{font:600 11px var(--font);padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink2)}
+
+/* ============ 1. Studio ============ */
+#m1 .window{display:grid;grid-template-columns:248px 1fr}
+.side{background:linear-gradient(180deg,color-mix(in srgb,var(--lilac) 10%,var(--soft)),var(--soft));border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.side .lights{padding:0 6px 14px}
+.side h4{font-size:11px;color:var(--ink3);font-weight:700;padding:12px 8px 4px}
+.row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:10px;width:100%;text-align:left}
+.row.sel{background:var(--card);box-shadow:0 1px 6px rgba(0,0,0,.09)}
+.row .grow{flex:1;min-width:0}
+.row b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--ink3);display:block;font-size:11px}
+.row .bar{margin-top:4px;height:4px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.hello{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.main1{display:flex;flex-direction:column;min-width:0}
+.toolbar{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)}
+.toolbar h2{font:700 16px var(--round)}
+.toolbar .sp{flex:1}
+.search{width:250px;padding:6px 12px;border-radius:10px;background:var(--soft);color:var(--ink3);display:flex;justify-content:space-between}
+.banner{margin:12px 14px 0;padding:10px 14px;border-radius:14px;display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--red) 11%,var(--card));border:1px solid color-mix(in srgb,var(--red) 28%,transparent)}
+.banner span{flex:1}
+.grid{flex:1;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;gap:12px;padding:12px 14px 14px;min-height:0}
+.pane{background:var(--term);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 2px 10px rgba(30,30,70,.05)}
+.pane.focus{border:2px solid var(--a);box-shadow:0 8px 24px -10px var(--a)}
+.pane:first-child{grid-row:span 2}
+.phead{display:flex;align-items:center;gap:9px;padding:8px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--a) 7%,var(--term))}
+.phead .grow{flex:1;min-width:0}
+.phead b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead small{color:var(--ink3);font-size:11px}
+.pbody{flex:1;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.pbody .term{flex:1}
+
+.sheet{position:absolute;left:150px;right:150px;top:80px;background:var(--win);border-radius:20px;box-shadow:var(--shadow);border:1px solid var(--line);z-index:21;overflow:hidden;display:none}
+.scrim.on+.sheet{display:block}
+.sheet header{padding:16px 20px 12px;display:flex;align-items:center;gap:12px}
+.sheet h3{font:700 17px var(--round);flex:1}
+.cols{display:grid;grid-template-columns:200px 260px 1fr;border-block:1px solid var(--line);height:390px}
+.cols>div{padding:8px;border-right:1px solid var(--line);overflow:hidden}
+.cols>div:last-child{border:0}
+.cols h4{font-size:11px;color:var(--ink3);padding:4px 8px 8px}
+.cols .row.sel{background:var(--blue);color:#fff}
+.cols .row.sel small{color:rgba(255,255,255,.8)}
+.sheet footer{padding:12px 20px;display:flex;gap:10px;align-items:center}
+.sheet footer span{flex:1;color:var(--ink2)}
+
+/* ============ 2. Bento ============ */
+#m2 .window{background:
+  radial-gradient(600px 420px at 8% 0%,color-mix(in srgb,var(--peach) 24%,transparent),transparent),
+  radial-gradient(640px 460px at 100% 20%,color-mix(in srgb,var(--lilac) 26%,transparent),transparent),
+  radial-gradient(600px 400px at 50% 110%,color-mix(in srgb,var(--mint) 22%,transparent),transparent),var(--win);
+  display:flex;flex-direction:column}
+.nav2{display:flex;align-items:center;padding:14px 18px;gap:14px}
+.tabs2{margin:0 auto;display:flex;gap:3px;padding:4px;border-radius:99px;background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px);box-shadow:0 4px 16px rgba(40,40,90,.08)}
+.tabs2 button{padding:6px 18px;border-radius:99px;font-weight:600;color:var(--ink2)}
+.tabs2 button.on{background:var(--ink);color:var(--win)}
+.view2{flex:1;padding:4px 26px 22px;min-height:0;display:none}
+.view2.on{display:flex;flex-direction:column;gap:14px}
+.greet{display:flex;align-items:center;gap:14px}
+.greet h2{font:800 26px var(--round)}
+.greet p{color:var(--ink2)}
+.greet .btn{margin-left:auto;padding:10px 20px;border-radius:99px}
+.accts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.glass{background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(24px);border-radius:22px;box-shadow:0 10px 30px -16px rgba(40,40,90,.3)}
+.acct{padding:16px;display:flex;flex-direction:column;gap:10px}
+.acct .hd{display:flex;align-items:center;gap:9px;font:700 15px var(--round)}
+.acct .hd .pill{margin-left:auto}
+.rings{display:flex;align-items:center;gap:14px}
+.ring{width:92px;height:92px;flex:none}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .tr{stroke:var(--soft)}
+.legend{font-size:12px;color:var(--ink2);display:grid;gap:6px}
+.legend b{color:var(--ink);font:800 17px var(--round);display:block}
+.acct .btn{text-align:center;background:color-mix(in srgb,var(--a) 18%,var(--card))}
+.lower{flex:1;display:grid;grid-template-columns:1.4fr 1fr;gap:14px;min-height:0}
+.box{padding:16px 18px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.box h3{font:700 15px var(--round);display:flex;justify-content:space-between;align-items:center}
+.box h3 small{font:600 12px var(--font);color:var(--ink3)}
+.live{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;text-align:left}
+.tile .hd{display:flex;gap:8px;align-items:center}
+.tile .hd b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile p{font:11.5px/1.6 var(--mono);color:var(--ink2);height:38px;overflow:hidden}
+.recent .row{background:var(--card);border:1px solid var(--line);padding:8px 10px}
+
+.work2{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
+.work2 .pane{border-radius:20px}
+.work2 .pane:first-child{grid-row:auto}
+
+/* ============ 3. Focus ============ */
+#m3 .window{background:linear-gradient(140deg,color-mix(in srgb,var(--pink) 22%,var(--win)),color-mix(in srgb,var(--blue) 18%,var(--win)) 55%,color-mix(in srgb,var(--mint) 18%,var(--win)))}
+.menubar{height:46px;display:flex;align-items:center;gap:14px;padding:0 16px}
+.menubar .title{margin:0 auto;font:700 13px var(--round);display:flex;gap:8px;align-items:center}
+.rail{position:absolute;left:16px;top:60px;bottom:96px;width:190px;display:flex;flex-direction:column;gap:12px}
+.thumb{border-radius:16px;padding:10px;text-align:left;background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px);transform:perspective(700px) rotateY(9deg);box-shadow:0 10px 24px -12px rgba(30,30,80,.4);transition:transform .2s}
+.thumb:hover{transform:perspective(700px) rotateY(0) scale(1.03)}
+.thumb .hd{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.thumb .hd b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.thumb p{font:9.5px/1.55 var(--mono);color:var(--ink2);height:46px;overflow:hidden;margin-bottom:6px}
+.hero{position:absolute;left:232px;right:282px;top:56px;bottom:96px;background:var(--term);border-radius:20px;border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.hero .phead{padding:12px 16px}
+.hero .pbody{padding:16px 22px}
+.hero .term{font-size:13px}
+.inspector{position:absolute;right:16px;top:56px;bottom:96px;width:250px;display:flex;flex-direction:column;gap:12px}
+.inspector section{padding:14px;border-radius:18px;background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:8px}
+.inspector h4{font:700 12px var(--round);color:var(--ink2)}
+.kv{display:flex;justify-content:space-between;gap:8px}
+.kv span{color:var(--ink2)}
+.dock{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px;padding:10px 12px;border-radius:24px;background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(30px);box-shadow:0 16px 40px -14px rgba(30,30,80,.45)}
+.app{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;color:#fff;position:relative;transition:transform .15s;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 70%,#fff),var(--a))}
+.app:hover{transform:translateY(-7px) scale(1.07)}
+.app svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app em{position:absolute;top:-34px;white-space:nowrap;font:600 11px var(--font);font-style:normal;background:var(--ink);color:var(--win);padding:3px 9px;border-radius:7px;opacity:0;pointer-events:none}
+.app:hover em,.app:focus-visible em{opacity:1}
+.dock hr{width:1px;border:0;background:var(--line);margin:4px 2px}
+.spot{position:absolute;left:290px;width:700px;top:110px;z-index:21;border-radius:22px;background:var(--glass);backdrop-filter:blur(40px) saturate(1.6);border:1px solid var(--glassline);box-shadow:var(--shadow);overflow:hidden;display:none}
+.scrim.on+.spot{display:block}
+.spot .q{display:flex;gap:12px;align-items:center;padding:16px 20px;font:500 20px var(--round);border-bottom:1px solid var(--line)}
+.caret{width:2px;height:22px;background:var(--blue);margin-left:-9px}
+.spot .res{padding:8px 10px}
+.spot h4{font-size:11px;color:var(--ink3);padding:8px 10px 4px}
+.spot .row{padding:9px 10px}
+.spot .row.sel{background:var(--blue);color:#fff;box-shadow:none}
+.spot .row.sel small{color:rgba(255,255,255,.85)}
+.spot mark{background:color-mix(in srgb,var(--butter) 45%,transparent);color:inherit;border-radius:3px}
+.spot footer{display:flex;gap:16px;padding:10px 20px;border-top:1px solid var(--line);color:var(--ink2);font-size:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Pip, the cockpit's little mascot -->
+  <symbol id="pip" viewBox="0 0 40 40">
+    <path d="M20 4c10 0 16 7 16 17s-6 15-16 15S4 31 4 21 10 4 20 4Z" fill="#ff9d7a"/>
+    <rect x="9" y="13" width="22" height="14" rx="7" fill="#fff"/>
+    <circle cx="15.5" cy="20" r="2.4" fill="#33262a"/><circle cx="24.5" cy="20" r="2.4" fill="#33262a"/>
+    <path d="M17.5 30q2.500 2 5 0" fill="none" stroke="#7a3b2a" stroke-width="1.600" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div class="top">
+  <h1>Cockpit GUI mockups</h1>
+  <div class="seg" id="pick">
+    <button data-m="m1" class="on">1 · Studio</button>
+    <button data-m="m2">2 · Bento</button>
+    <button data-m="m3">3 · Focus</button>
+  </div>
+  <div class="seg"><button id="theme">Dark mode</button></div>
+</div>
+<p class="note" id="note"></p>
+
+<div class="stage" id="stage">
+
+<!-- ================= 1. STUDIO ================= -->
+<div class="mock on" id="m1"><div class="window">
+  <aside class="side">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <h4>Accounts</h4>
+    <button class="row work"><span class="av">W</span><span class="grow"><b>work</b><div class="bar" style="--v:97%"><i></i></div></span><span class="pill limit">97%</span></button>
+    <button class="row personal"><span class="av">P</span><span class="grow"><b>personal</b><div class="bar" style="--v:34%"><i></i></div></span><small>34%</small></button>
+    <button class="row studio"><span class="av">S</span><span class="grow"><b>studio</b><div class="bar" style="--v:58%"><i></i></div></span><small>58%</small></button>
+    <button class="row spare"><span class="av">E</span><span class="grow"><b>spare</b><div class="bar" style="--v:6%"><i></i></div></span><small>6%</small></button>
+    <h4>Open panes</h4>
+    <button class="row sel"><span class="dot working"></span><span class="grow"><b>Pane restore bug</b><small>pixel-garden · personal</small></span></button>
+    <button class="row"><span class="dot limit"></span><span class="grow"><b>Search indexing</b><small>pixel-garden · work</small></span></button>
+    <button class="row"><span class="dot blocked"></span><span class="grow"><b>Landing page copy</b><small>tea-shop · studio</small></span></button>
+    <button class="row"><span class="dot idle"></span><span class="grow"><b>zsh</b><small>pixel-garden · shell</small></span></button>
+    <h4>Library</h4>
+    <button class="row" data-open="s1"><span class="grow"><b>All sessions</b></span><small>214</small></button>
+    <button class="row"><span class="grow"><b>Pinned</b></span><small>6</small></button>
+    <button class="row"><span class="grow"><b>Memory &amp; notes</b></span></button>
+    <button class="row"><span class="grow"><b>Settings</b></span></button>
+    <div class="hello"><svg class="mascot"><use href="#pip"/></svg><span><b>1 needs you</b><br><span style="color:var(--ink2)">studio asks a question</span></span></div>
+  </aside>
+  <main class="main1">
+    <div class="toolbar">
+      <h2>pixel-garden</h2><span class="pill working">4 panes</span><span class="sp"></span>
+      <div class="search"><span>Search sessions</span><kbd>Ctrl K</kbd></div>
+      <button class="btn">Layout ▾</button>
+      <button class="btn primary" data-open="s1">＋ New pane</button>
+    </div>
+    <div class="banner"><span><b>work reached its 5-hour limit.</b> Resets in 2h 10m.</span><button class="btn primary">Hand off to spare · 6%</button><button class="btn">Choose…</button></div>
+    <div class="grid">
+      <article class="pane focus personal">
+        <div class="phead"><span class="av">P</span><span class="grow"><b>Pane restore bug</b><small>pixel-garden · personal · main</small></span><span class="pill working">working</span></div>
+        <div class="pbody"><div class="term"><span class="u">❯ restoring skips the shell pane, can you check?</span>
+
+I'll look at how saved layouts are planned.
+
+<span class="g">●</span> Read  src/workspace.rs
+<span class="d">  └ 456 lines</span>
+<span class="g">●</span> Grep  "plan_pane"
+<span class="d">  └ 3 matches</span>
+
+The shell pane is skipped because its folder
+check runs before the shell case.
+
+<span class="g">●</span> Edit  src/workspace.rs
+<span class="r">  - present(base)?;</span>
+<span class="g">  + if p.shell { return shell(base) }</span>
+
+<span class="g">●</span> Bash  cargo test
+<span class="d">  └ running…</span>
+
+<span class="o">✻ Testing…</span> <span class="d">(14s)</span></div>
+          <span class="jump">Jump to bottom ↓</span>
+          <div class="prompt"><span>Reply to Claude…</span><span>⏎</span></div></div>
+      </article>
+      <article class="pane work">
+        <div class="phead"><span class="av">W</span><span class="grow"><b>Search indexing</b><small>pixel-garden · work</small></span><span class="pill limit">limit</span></div>
+        <div class="pbody"><div class="term"><span class="u">❯ make the index incremental</span>
+
+<span class="g">●</span> Edit  src/sessions.rs
+<span class="d">  └ +41 −12</span>
+<span class="r">5-hour limit reached · resets 18:00</span></div><button class="btn primary">Continue on another account</button></div>
+      </article>
+      <article class="pane studio">
+        <div class="phead"><span class="av">S</span><span class="grow"><b>Landing page copy</b><small>tea-shop · studio</small></span><span class="pill blocked">asks you</span></div>
+        <div class="pbody"><div class="term"><span class="u">❯ refresh the hero section</span>
+
+Which tone should the headline take?</div><div style="display:flex;gap:8px"><button class="btn">Playful</button><button class="btn">Calm</button><button class="btn">Something else</button></div></div>
+      </article>
+    </div>
+  </main>
+
+  <div class="scrim" id="s1"></div>
+  <div class="sheet">
+    <header><svg class="mascot"><use href="#pip"/></svg><h3>New pane</h3><div class="search"><span>Search all sessions</span><kbd>/</kbd></div></header>
+    <div class="cols">
+      <div><h4>Account</h4>
+        <button class="row personal sel"><span class="av">P</span><span class="grow"><b>personal</b><small>34% used</small></span></button>
+        <button class="row spare"><span class="av">E</span><span class="grow"><b>spare</b><small>6% used</small></span></button>
+        <button class="row studio"><span class="av">S</span><span class="grow"><b>studio</b><small>58% used</small></span></button>
+        <button class="row work"><span class="av">W</span><span class="grow"><b>work</b><small>at limit</small></span></button></div>
+      <div><h4>Folder</h4>
+        <button class="row sel"><span class="grow"><b>pixel-garden</b><small>~/work · current</small></span>›</button>
+        <button class="row"><span class="grow"><b>tea-shop</b><small>~/work/clients</small></span>›</button>
+        <button class="row"><span class="grow"><b>dotfiles</b><small>~</small></span>›</button>
+        <button class="row"><span class="grow"><b>Choose a folder…</b></span></button>
+        <button class="row"><span class="grow"><b>New worktree…</b></span></button></div>
+      <div><h4>Session</h4>
+        <button class="row sel"><span class="grow"><b>＋ New session</b><small>start fresh in pixel-garden</small></span></button>
+        <button class="row"><span class="grow"><b>Add folder grid to prompts</b><small>2 hours ago · 48 messages</small></span></button>
+        <button class="row"><span class="grow"><b>Fix paste in panes</b><small>yesterday · 21 messages</small></span></button>
+        <button class="row"><span class="grow"><b>Transcript editor search</b><small>3 days ago · 112 messages</small></span></button></div>
+    </div>
+    <footer><span>personal · pixel-garden · new session</span><button class="btn" data-close="s1">Cancel</button><button class="btn">Add to queue</button><button class="btn primary" data-close="s1">Open pane</button></footer>
+  </div>
+</div></div>
+
+<!-- ================= 2. BENTO ================= -->
+<div class="mock" id="m2"><div class="window">
+  <div class="nav2">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs2" id="tabs2"><button class="on" data-v="v-home">Home</button><button data-v="v-work">Workspace</button><button>Sessions</button><button>Memory</button><button>Settings</button></div>
+    <svg class="mascot"><use href="#pip"/></svg>
+  </div>
+  <div class="view2 on" id="v-home">
+    <div class="greet"><div><h2>Good evening ✨</h2><p>3 Claudes are open. One is waiting for your answer.</p></div><button class="btn primary">＋ New session</button></div>
+    <div class="accts">
+      <div class="glass acct work"><div class="hd"><span class="av">W</span>work<span class="pill limit">limit</span></div>
+        <div class="rings"><svg class="ring" viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" stroke="var(--red)" pathLength="100" stroke-dasharray="97 100"/><circle class="tr" cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="29" stroke="var(--peach)" pathLength="100" stroke-dasharray="62 100"/></g></svg>
+          <div class="legend"><div><b>97%</b>5 hours · 2h 10m</div><div><b>62%</b>7 days</div></div></div><button class="btn">Hand off sessions</button></div>
+      <div class="glass acct personal"><div class="hd"><span class="av">P</span>personal<span class="pill working">in use</span></div>
+        <div class="rings"><svg class="ring" viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" stroke="var(--lilac)" pathLength="100" stroke-dasharray="34 100"/><circle class="tr" cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="29" stroke="var(--pink)" pathLength="100" stroke-dasharray="18 100"/></g></svg>
+          <div class="legend"><div><b>34%</b>5 hours</div><div><b>18%</b>7 days</div></div></div><button class="btn">Open Claude</button></div>
+      <div class="glass acct studio"><div class="hd"><span class="av">S</span>studio<span class="pill blocked">asks you</span></div>
+        <div class="rings"><svg class="ring" viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" stroke="var(--mint)" pathLength="100" stroke-dasharray="58 100"/><circle class="tr" cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="29" stroke="var(--blue)" pathLength="100" stroke-dasharray="41 100"/></g></svg>
+          <div class="legend"><div><b>58%</b>5 hours</div><div><b>41%</b>7 days</div></div></div><button class="btn">Open Claude</button></div>
+      <div class="glass acct spare"><div class="hd"><span class="av">E</span>spare<span class="pill done">fresh</span></div>
+        <div class="rings"><svg class="ring" viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" stroke="var(--butter)" pathLength="100" stroke-dasharray="6 100"/><circle class="tr" cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="29" stroke="var(--peach)" pathLength="100" stroke-dasharray="9 100"/></g></svg>
+          <div class="legend"><div><b>6%</b>5 hours</div><div><b>9%</b>7 days</div></div></div><button class="btn">Open Claude</button></div>
+    </div>
+    <div class="lower">
+      <div class="glass box"><h3>Right now <small>click a card to jump in</small></h3>
+        <div class="live">
+          <button class="tile personal" data-go="v-work"><span class="hd"><span class="av">P</span><b>Pane restore bug</b><span class="pill working">working</span></span><p>● Bash cargo test<br>✻ Testing… (14s)</p></button>
+          <button class="tile studio" data-go="v-work"><span class="hd"><span class="av">S</span><b>Landing page copy</b><span class="pill blocked">asks you</span></span><p>Which tone should the headline take?</p></button>
+          <button class="tile work" data-go="v-work"><span class="hd"><span class="av">W</span><b>Search indexing</b><span class="pill limit">limit</span></span><p>5-hour limit reached<br>resets 18:00</p></button>
+          <button class="tile personal"><span class="hd"><span class="av">P</span><b>Release notes</b><span class="pill done">done</span></span><p>Draft is in CHANGELOG.md</p></button>
+        </div></div>
+      <div class="glass box recent"><h3>Pick up where you left off <small>214 sessions</small></h3>
+        <button class="row personal"><span class="av">P</span><span class="grow"><b>Add folder grid to prompts</b><small>pixel-garden · 2 hours ago</small></span><span class="btn">Resume</span></button>
+        <button class="row studio"><span class="av">S</span><span class="grow"><b>Checkout flow review</b><small>tea-shop · yesterday</small></span><span class="btn">Resume</span></button>
+        <button class="row spare"><span class="av">E</span><span class="grow"><b>Tidy shell aliases</b><small>dotfiles · Tuesday</small></span><span class="btn">Resume</span></button>
+        <button class="row work"><span class="av">W</span><span class="grow"><b>Quota statusline colours</b><small>pixel-garden · Monday</small></span><span class="btn">Resume</span></button></div>
+    </div>
+  </div>
+  <div class="view2" id="v-work">
+    <div class="work2">
+      <article class="pane focus personal"><div class="phead"><span class="av">P</span><span class="grow"><b>Pane restore bug</b><small>pixel-garden · personal</small></span><span class="pill working">working</span></div>
+        <div class="pbody"><div class="term"><span class="u">❯ restoring skips the shell pane, can you check?</span>
+
+<span class="g">●</span> Read  src/workspace.rs
+<span class="g">●</span> Edit  src/workspace.rs
+<span class="r">  - present(base)?;</span>
+<span class="g">  + if p.shell { return shell(base) }</span>
+
+<span class="o">✻ Testing…</span> <span class="d">(14s)</span></div><div class="prompt"><span>Reply to Claude…</span><span>⏎</span></div></div></article>
+      <article class="pane studio"><div class="phead"><span class="av">S</span><span class="grow"><b>Landing page copy</b><small>tea-shop · studio</small></span><span class="pill blocked">asks you</span></div>
+        <div class="pbody"><div class="term"><span class="u">❯ refresh the hero section</span>
+
+Which tone should the headline take?</div><div style="display:flex;gap:8px"><button class="btn">Playful</button><button class="btn">Calm</button></div><div class="prompt"><span>Reply to Claude…</span><span>⏎</span></div></div></article>
+    </div>
+  </div>
+</div></div>
+
+<!-- ================= 3. FOCUS ================= -->
+<div class="mock" id="m3"><div class="window">
+  <div class="menubar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="title"><svg style="width:20px;height:20px"><use href="#pip"/></svg>Pane restore bug</div>
+    <button class="btn" data-open="s3">Search <kbd>Ctrl K</kbd></button>
+  </div>
+  <div class="rail">
+    <button class="thumb work"><div class="hd"><span class="av">W</span><b>Search indexing</b></div><p>● Edit src/sessions.rs<br>5-hour limit reached<br>resets 18:00</p><span class="pill limit">limit</span></button>
+    <button class="thumb studio"><div class="hd"><span class="av">S</span><b>Landing page copy</b></div><p>Which tone should the headline take?</p><span class="pill blocked">asks you</span></button>
+    <button class="thumb personal"><div class="hd"><span class="av">P</span><b>Release notes</b></div><p>Draft is in CHANGELOG.md</p><span class="pill done">done</span></button>
+    <button class="thumb spare"><div class="hd"><span class="av">E</span><b>zsh</b></div><p>$ git status<br>on branch main</p><span class="pill idle">shell</span></button>
+  </div>
+  <article class="hero personal">
+    <div class="phead"><span class="av">P</span><span class="grow"><b>Pane restore bug</b><small>pixel-garden · personal · main</small></span><span class="pill working">working</span><button class="btn">Split view</button></div>
+    <div class="pbody"><div class="term"><span class="u">❯ restoring skips the shell pane, can you check?</span>
+
+I'll look at how saved layouts are planned.
+
+<span class="g">●</span> Read  src/workspace.rs  <span class="d">456 lines</span>
+<span class="g">●</span> Grep  "plan_pane"  <span class="d">3 matches</span>
+
+The shell pane is skipped because its folder check
+runs before the shell case.
+
+<span class="g">●</span> Edit  src/workspace.rs
+<span class="r">  - present(base)?;</span>
+<span class="g">  + if p.shell { return shell(base) }</span>
+
+<span class="g">●</span> Bash  cargo test
+<span class="d">  └ running…</span>
+
+<span class="o">✻ Testing…</span> <span class="d">(14s · esc to interrupt)</span></div>
+      <div class="prompt" style="padding:13px 16px"><span>Reply to Claude…</span><span>⏎</span></div></div>
+  </article>
+  <div class="inspector">
+    <section class="personal"><h4>Account</h4><div class="kv"><b>personal</b><span>34%</span></div><div class="bar" style="--v:34%"><i></i></div><button class="btn">Hand off this session…</button></section>
+    <section><h4>Outline</h4><div class="kv"><b>1 · Check restore</b><span>7 tools</span></div><div class="kv"><span>2 · Add a test</span><span>now</span></div></section>
+    <section><h4>Changed files</h4><div class="kv"><span>workspace.rs</span><b style="color:var(--mint)">+6 −2</b></div></section>
+    <section><h4>This session</h4><div class="kv"><span>Context</span><b>41%</b></div><div class="kv"><span>Messages</span><b>38</b></div><button class="btn">📌 Pin a part</button></section>
+  </div>
+  <nav class="dock" aria-label="Dock">
+    <button class="app personal" data-open="s3" aria-label="Search"><em>Search · Ctrl K</em><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.200-4.200"/></svg></button>
+    <button class="app work" aria-label="New pane"><em>New pane</em><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="app studio" aria-label="Accounts"><em>Accounts</em><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/></svg></button>
+    <button class="app spare" aria-label="Memory"><em>Memory &amp; notes</em><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"/></svg></button>
+    <hr>
+    <button class="app" style="--a:#8b8b99" aria-label="Settings"><em>Settings</em><svg viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2.200"/><circle cx="8" cy="16" r="2.200"/></svg></button>
+  </nav>
+
+  <div class="scrim" id="s3"></div>
+  <div class="spot">
+    <div class="q">🔍 <span>restore</span><i class="caret"></i></div>
+    <div class="res">
+      <h4>Sessions</h4>
+      <button class="row sel personal"><span class="av">P</span><span class="grow"><b>Pane restore bug</b><small>pixel-garden · open now</small></span><kbd>⏎ jump</kbd></button>
+      <button class="row studio"><span class="av">S</span><span class="grow"><b>Save pane layouts</b><small>“…offer to <mark>restore</mark> them at the next start…” · 4 days ago</small></span></button>
+      <button class="row spare"><span class="av">E</span><span class="grow"><b>Backup script</b><small>“…<mark>restore</mark> from last night's archive…” · last week</small></span></button>
+      <h4>Actions</h4>
+      <button class="row"><span class="grow"><b>Restore a saved layout…</b><small>3 panes · saved yesterday</small></span></button>
+      <button class="row"><span class="grow"><b>Hand off “Pane restore bug” to spare</b><small>spare has the most room left</small></span></button>
+    </div>
+    <footer><span><kbd>↑↓</kbd> move</span><span><kbd>⏎</kbd> open as pane</span><span><kbd>Ctrl ⏎</kbd> resume on another account</span><span style="margin-left:auto"><button data-close="s3"><kbd>Esc</kbd> close</button></span></footer>
+  </div>
+</div></div>
+
+</div>
+
+<div class="tradeoffs" id="trade"></div>
+
+<script>
+const info = {
+  m1:{note:'<b>Studio</b>: a classic desktop app. Everything stays visible: accounts and panes in the sidebar, tiled panes in the middle. Try <b>＋ New pane</b>.',
+      cards:[['Best for','Running 3–4 Claudes at once. It is closest to how your TUI works today.'],['Cost','Busy on a small screen. The sidebar and tiles need about 1200 px.'],['Build effort','Medium: sidebar, tiling with resize handles, one sheet.']]},
+  m2:{note:'<b>Bento</b>: starts on a friendly home screen with limit rings, live cards and recent sessions. Click a live card, or <b>Workspace</b>, to see panes.',
+      cards:[['Best for','Choosing which account to use and seeing who needs you. The cutest of the three.'],['Cost','One extra step to reach a pane, and fewer panes fit comfortably.'],['Build effort','Medium to high: two main layouts, plus screens for the other tabs.']]},
+  m3:{note:'<b>Focus</b>: one large session, the others as thumbnails, details on the right and a dock below. Try <b>Search</b> (or Ctrl K).',
+      cards:[['Best for','Deep work on one task while keeping an eye on the rest. One search box reaches sessions and actions.'],['Cost','Comparing sessions side by side needs Split view.'],['Build effort','High: live thumbnails, the inspector and the command palette.']]}
+};
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+let current = 'm1';
+function fit(){
+  const stage = $('#stage'), k = Math.min(1, stage.clientWidth / 1280);
+  $$('.mock').forEach(m => m.style.transform = 'scale(' + k + ')');
+  stage.style.height = (800 * k + 6) + 'px';
+}
+function show(id){
+  current = id;
+  $$('.mock').forEach(m => m.classList.toggle('on', m.id === id));
+  $$('#pick button').forEach(b => b.classList.toggle('on', b.dataset.m === id));
+  $('#note').innerHTML = info[id].note;
+  $('#trade').innerHTML = info[id].cards.map(c => '<div><h3>'+c[0]+'</h3><p>'+c[1]+'</p></div>').join('');
+}
+function view(id){
+  $$('.view2').forEach(v => v.classList.toggle('on', v.id === id));
+  $$('#tabs2 button').forEach(b => b.classList.toggle('on', b.dataset.v === id));
+}
+$$('#pick button').forEach(b => b.onclick = () => show(b.dataset.m));
+$$('#tabs2 button[data-v]').forEach(b => b.onclick = () => view(b.dataset.v));
+$$('[data-go]').forEach(b => b.onclick = () => view(b.dataset.go));
+$$('[data-open]').forEach(b => b.onclick = () => $('#'+b.dataset.open).classList.add('on'));
+$$('[data-close]').forEach(b => b.onclick = () => $('#'+b.dataset.close).classList.remove('on'));
+$$('.scrim').forEach(s => s.onclick = () => s.classList.remove('on'));
+$('#theme').onclick = () => {
+  const dark = document.body.classList.toggle('dark');
+  $('#theme').textContent = dark ? 'Light mode' : 'Dark mode';
+};
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') $$('.scrim').forEach(s => s.classList.remove('on'));
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && current === 'm3') { e.preventDefault(); $('#s3').classList.add('on'); }
+});
+addEventListener('resize', fit);
+/* #m2, #m3-dark, #m1-open: jump straight to a mockup or state */
+const parts = location.hash.slice(1).split('-');
+show(info[parts[0]] ? parts[0] : 'm1');
+if (parts.includes('dark')) $('#theme').click();
+if (parts.includes('open')) { const s = $('#' + current + ' .scrim'); if (s) s.classList.add('on'); }
+if (parts.includes('work')) view('v-work');
+fit();
+</script>
+</body>
+</html>

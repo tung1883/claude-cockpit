@@ -1,6 +1,6 @@
-//! Desktop/terminal notifications raised by cpit itself when a pane's program
+//! Desktop/terminal notifications raised by tayson itself when a pane's program
 //! reports (OSC 7501) that it finished or needs input. Replaces the Claude
-//! Code hook scripts for wrapped sessions: cpit knows which pane it was and
+//! Code hook scripts for wrapped sessions: tayson knows which pane it was and
 //! whether the user is already looking at it.
 
 use crate::settings::NotifyMode;
@@ -184,14 +184,14 @@ fn windows_scripts() -> Option<std::path::PathBuf> {
 fn platform(body: &str) -> bool {
     let escaped = body.replace('\\', "\\\\").replace('"', "\\\"");
     let mut cmd = std::process::Command::new("osascript");
-    cmd.arg("-e").arg(format!("display notification \"{escaped}\" with title \"Claude Cockpit\" sound name \"Glass\""));
+    cmd.arg("-e").arg(format!("display notification \"{escaped}\" with title \"Tayson\" sound name \"Glass\""));
     run(cmd)
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform(body: &str) -> bool {
     let mut cmd = std::process::Command::new("notify-send");
-    cmd.args(["--app-name=Claude Cockpit", "Claude Cockpit", body]);
+    cmd.args(["--app-name=Tayson", "Tayson", body]);
     run(cmd)
 }
 

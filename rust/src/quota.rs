@@ -27,6 +27,11 @@ pub fn save(config_dir: &Path, quota: &Quota) {
 }
 
 pub fn load(profile: &str) -> Option<Quota> {
+    match crate::agent::of(profile) {
+        crate::agent::Agent::Claude => {}
+        crate::agent::Agent::Codex => return crate::agent_data::codex_usage(&crate::agent::home(profile)),
+        crate::agent::Agent::Pi => return None,
+    }
     let text = std::fs::read_to_string(cache_file(&crate::paths::profile_dir(profile))).ok()?;
     serde_json::from_str(&text).ok()
 }

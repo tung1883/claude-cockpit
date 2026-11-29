@@ -539,7 +539,7 @@ export const register: Register = on => {
         />
         {isCompacted && (
           <Text dimColor wrap="truncate-end">
-            ⋯ earlier prompts compacted: see the cpit editor outline (o)
+            ⋯ earlier prompts compacted: see the tayson editor outline (o)
           </Text>
         )}
         {/* Where the up arrow goes from the oldest entry. */}

@@ -1,15 +1,42 @@
 use std::path::PathBuf;
 
-/// `~/.claude-cockpit`, or the pre-rename `~/.claude-multi-cockpit` while that
-/// is the only one on disk (see `scripts/migrate-data-dir.ps1`).
+/// `~/.tayson`. Data from before the app was renamed stays where it is:
+/// while there is no `~/.tayson`, an existing `~/.claude-cockpit` (or the
+/// older `~/.claude-multi-cockpit`) is used instead.
+/// `CPIT_DATA_DIR` points tayson somewhere else, such as a throwaway folder.
 pub fn root() -> PathBuf {
+    if let Some(dir) = std::env::var_os("CPIT_DATA_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
     let home = dirs::home_dir().expect("home directory not found");
-    let new = home.join(".claude-cockpit");
-    let old = home.join(".claude-multi-cockpit");
-    if !new.exists() && old.exists() {
-        old
-    } else {
-        new
+    root_in(&home)
+}
+
+fn root_in(home: &std::path::Path) -> PathBuf {
+    let new = home.join(".tayson");
+    if new.exists() {
+        return new;
+    }
+    [".claude-cockpit", ".claude-multi-cockpit"].iter().map(|old| home.join(old)).find(|old| old.exists()).unwrap_or(new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::root_in;
+
+    #[test]
+    fn data_from_before_the_rename_stays_where_it_is() {
+        let home = std::env::temp_dir().join(format!("tayson-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        assert_eq!(root_in(&home), home.join(".tayson"), "a fresh install");
+        std::fs::create_dir(home.join(".claude-multi-cockpit")).unwrap();
+        assert_eq!(root_in(&home), home.join(".claude-multi-cockpit"));
+        std::fs::create_dir(home.join(".claude-cockpit")).unwrap();
+        assert_eq!(root_in(&home), home.join(".claude-cockpit"));
+        std::fs::create_dir(home.join(".tayson")).unwrap();
+        assert_eq!(root_in(&home), home.join(".tayson"));
+        let _ = std::fs::remove_dir_all(&home);
     }
 }
 
