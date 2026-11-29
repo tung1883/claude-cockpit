@@ -235,8 +235,10 @@ async function removeAccount(entry) {
 
 /** A grid of wallpapers to choose from, the one in use ticked. */
 function wallPicks(list) {
-  return h('div', { class: 'walls' }, ...list.map(([id, name, hint]) => h('button', { class: 'wall-pick' + (id === wallpaperNow ? ' on' : ''), title: hint, 'aria-pressed': String(id === wallpaperNow), onclick: () => { chooseWallpaper(id); showSettings(); } },
-    h('span', { class: 'thumb' }, id === 'aurora' ? null : wallpaperDrawing(id, 320, 200)), h('b', {}, name))));
+  return h('div', { class: 'walls' }, ...list.map(([id, name, hint, , gloss]) => h('button', { class: 'wall-pick' + (id === wallpaperNow ? ' on' : ''), title: hint, 'aria-pressed': String(id === wallpaperNow), onclick: () => { chooseWallpaper(id); showSettings(); } },
+    h('span', { class: 'thumb' }, id === 'aurora' ? null : wallpaperDrawing(id, 320, 200)), h('b', {}, name),
+    // A Vietnamese name keeps its spelling; in English it gets a gloss.
+    gloss && uiLanguage === 'en' ? h('small', {}, gloss) : null)));
 }
 
 async function showSettings() {
@@ -253,6 +255,8 @@ async function showSettings() {
         h('div', { class: 'ph' }, 'Shared with tayson'),
         toggle(notify, 'Desktop notifications', 'When an agent finishes, asks you something or hits its limit', async () => { await call('set_notify_mode', { on: !notify }); showSettings(); }),
         h('div', { class: 'ph' }, 'This app'),
+        h('div', { class: 'setting' }, h('span', { class: 'grow' }, h('b', {}, 'Language')),
+          h('div', { class: 'seg lang' }, ...LANGUAGES.map(([key, label]) => h('button', { class: key === uiLanguage ? 'on' : '', 'aria-pressed': String(key === uiLanguage), 'data-keep': '', onclick: () => { chooseLanguage(key); showSettings(); } }, label)))),
         toggle(document.body.classList.contains('night'), 'Night mode', 'Darker panels, and a darker Aurora', () => { toggleNight(); showSettings(); }),
         h('div', { class: 'ph' }, 'Wallpaper'),
         wallPicks(WALLPAPERS.filter((w) => w[3] !== 'vn')),

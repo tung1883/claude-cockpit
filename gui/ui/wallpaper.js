@@ -4,6 +4,7 @@
 // drawn again for the window, so circles stay round and lines keep their weight.
 // `s` is how much larger the window is than that phone, by area.
 
+// [id, name, hint, 'vn' for the Việt Nam ones, an English gloss of their name]
 const WALLPAPERS = [
   ['aurora', 'Aurora', 'Blue, violet and teal glows on navy'],
   ['graphite', 'Graphite', 'Near-black, one soft light from above, a fine dot grid'],
@@ -12,10 +13,10 @@ const WALLPAPERS = [
   ['rising', 'Eclipse, rising', 'The eclipse dips in from the top edge'],
   ['corner', 'Eclipse, corner', 'A smaller eclipse with its bead of light, top right'],
   ['totality', 'Eclipse', 'The whole eclipse, high in the middle'],
-  ['drum', 'Trống đồng', 'The face of a Đông Sơn bronze drum: its star, rings and lạc birds', 'vn'],
-  ['hongbang', 'Hồng Bàng', 'Mountains and sea at dawn, for Âu Cơ and Lạc Long Quân', 'vn'],
-  ['sen', 'Sen', 'A lotus pond under the moon', 'vn'],
-  ['terraces', 'Ruộng bậc thang', 'Rice terraces at dusk, as in Mù Cang Chải', 'vn'],
+  ['drum', 'Trống đồng', 'The face of a Đông Sơn bronze drum: its star, rings and lạc birds', 'vn', 'Bronze drum'],
+  ['hongbang', 'Hồng Bàng', 'Mountains and sea at dawn, for Âu Cơ and Lạc Long Quân', 'vn', 'Mountains and sea'],
+  ['sen', 'Sen', 'A lotus pond under the moon', 'vn', 'Lotus pond'],
+  ['terraces', 'Ruộng bậc thang', 'Rice terraces at dusk, as in Mù Cang Chải', 'vn', 'Rice terraces'],
 ];
 
 let wallCount = 0;
