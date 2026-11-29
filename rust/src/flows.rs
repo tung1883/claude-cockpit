@@ -741,7 +741,7 @@ pub fn agent_prompt(flow: &Flow) -> String {
          Rules for the page:\n\
          - Keep it Markdown with ```mermaid blocks of type stateDiagram-v2 or sequenceDiagram, about 15 boxes at most.\n\
          - Above each transition or message, add a line `%% code: path/from/repo/root.rs#item` naming the code that does it \
-         (item is a function, type or Type::method, in Rust, Python or Java; leave `#item` out for other languages). If no single place in the code does a step, leave the line out; do not guess.\n\
+         (item is a function, type or Type::method, in Rust, Python, Java, Go, C, C++ or Zig; leave `#item` out for other languages). If no single place in the code does a step, leave the line out; do not guess.\n\
          - Describe what the code does, including failure paths, not what it should do. If something looks wrong, say so to me instead of drawing it as intended.\n\
          - Keep any text a person wrote. Do not add or change the `cockpit:flow-reviewed` comment: only a person marks a page reviewed.",
         flow.path

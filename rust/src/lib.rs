@@ -22,7 +22,7 @@ pub mod layout;
 pub mod panels;
 pub mod models;
 pub mod paths;
-pub mod pyjava;
+pub mod treesit;
 pub mod open;
 pub mod pane_picker;
 pub mod picker;
