@@ -1,4 +1,5 @@
-//! Python and Java for the map, parsed with Tree-sitter.
+//! The languages the map parses with Tree-sitter: Python and Java here, Go,
+//! C and C++, and Zig in their own files.
 //!
 //! Python: a reference is an import, found wherever it is in the file. A
 //! module's name comes from its chain of packages (folders with
@@ -17,20 +18,37 @@
 //! docstrings), so layout does not count, but in Python what is inside which
 //! block does.
 
+#[path = "treesit_c.rs"]
+mod clike;
+#[path = "treesit_go.rs"]
+mod go;
+#[path = "treesit_zig.rs"]
+mod zig;
+
 use crate::repomap::{Field, TypeInfo};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
 use tree_sitter::{Node, Parser, Tree};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Lang {
     Python,
     Java,
+    Go,
+    /// C, and headers: a `.h` that does not read as C is read as C++.
+    C,
+    Cpp,
+    Zig,
 }
 
 pub(crate) fn lang_of(path: &str) -> Option<Lang> {
     match path.rsplit_once('.')?.1 {
         "py" | "pyi" => Some(Lang::Python),
         "java" => Some(Lang::Java),
+        "go" => Some(Lang::Go),
+        "c" | "h" => Some(Lang::C),
+        "cc" | "cpp" | "cxx" | "c++" | "hpp" | "hh" | "hxx" | "h++" | "ipp" | "tpp" => Some(Lang::Cpp),
+        "zig" => Some(Lang::Zig),
         _ => None,
     }
 }
@@ -39,21 +57,48 @@ pub(crate) fn lang_of(path: &str) -> Option<Lang> {
 pub(crate) fn is_test(path: &str) -> bool {
     let bounded = format!("/{path}");
     let file = path.rsplit('/').next().unwrap_or(path);
+    let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
     match lang_of(path) {
         Some(Lang::Python) => bounded.contains("/tests/") || bounded.contains("/test/") || file.starts_with("test_") || file.ends_with("_test.py") || file == "conftest.py",
         Some(Lang::Java) => bounded.contains("/src/test/") || bounded.contains("/src/testFixtures/"),
+        Some(Lang::Go) => file.ends_with("_test.go") || bounded.contains("/testdata/"),
+        Some(Lang::C | Lang::Cpp) => {
+            bounded.contains("/test/") || bounded.contains("/tests/") || bounded.contains("/testing/") || matches!(stem, "test" | "tests") || stem.starts_with("test_") || ["_test", "_tests", "_unittest"].iter().any(|s| stem.ends_with(s))
+        }
+        Some(Lang::Zig) => bounded.contains("/test/") || bounded.contains("/tests/") || stem.ends_with("_test"),
         None => false,
     }
 }
 
+/// A header that uses what only C++ has. The C grammar reads much of C++
+/// without an error, `namespace x { … }` as an old-style function among it.
+pub(crate) fn looks_cpp(text: &str) -> bool {
+    static CPP: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    CPP.get_or_init(|| regex::Regex::new(r"(?m)^\s*(namespace\s+\w|template\s*<|class\s+\w+[^;]*\{|(public|private|protected)\s*:)|\w::\w").unwrap()).is_match(text)
+}
+
 pub(crate) fn parse(lang: Lang, text: &str) -> Option<Tree> {
+    if lang == Lang::C && looks_cpp(text) {
+        return parse(Lang::Cpp, text);
+    }
     let mut parser = Parser::new();
     let language = match lang {
         Lang::Python => tree_sitter_python::LANGUAGE.into(),
         Lang::Java => tree_sitter_java::LANGUAGE.into(),
+        Lang::Go => tree_sitter_go::LANGUAGE.into(),
+        Lang::C => tree_sitter_c::LANGUAGE.into(),
+        Lang::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+        Lang::Zig => tree_sitter_zig::LANGUAGE.into(),
     };
     parser.set_language(&language).ok()?;
-    parser.parse(text, None)
+    let tree = parser.parse(text, None)?;
+    // A header written for C++.
+    if lang == Lang::C && tree.root_node().has_error() {
+        if let Some(cpp) = parse(Lang::Cpp, text).filter(|t| !t.root_node().has_error()) {
+            return Some(cpp);
+        }
+    }
+    Some(tree)
 }
 
 fn text<'a>(node: Node, src: &'a str) -> &'a str {
@@ -98,6 +143,26 @@ fn folder(path: &str) -> &str {
 
 fn join(dir: &str, rest: &str) -> String {
     if dir.is_empty() { rest.to_string() } else { format!("{dir}/{rest}") }
+}
+
+/// `a/b/../c.h` as `a/c.h`; None when it climbs out of the repository.
+fn normalize(path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            _ => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// Go's and Zig's rule for what other files may use: a capital letter.
+fn exported_type(name: &str) -> bool {
+    name.chars().next().is_some_and(char::is_uppercase)
 }
 
 fn mentions(ty: &str) -> Vec<String> {
@@ -501,6 +566,40 @@ pub(crate) fn java(sources: &BTreeMap<String, String>, trees: &BTreeMap<String, 
     out
 }
 
+// ------------------------------------------------------------------ all
+
+/// Reads every file in `sources` this module parses. Returns what each file
+/// refers to and declares, and the files that could not be parsed.
+pub(crate) fn read_all(root: &Path, files: &[String], sources: &BTreeMap<String, String>) -> (BTreeMap<String, Read>, Vec<String>) {
+    let mut out = BTreeMap::new();
+    let mut skipped = Vec::new();
+    // C and C++ are read together: each includes the other's headers.
+    let families: [&[Lang]; 5] = [&[Lang::Python], &[Lang::Java], &[Lang::Go], &[Lang::C, Lang::Cpp], &[Lang::Zig]];
+    for family in families {
+        let own: BTreeMap<String, String> = sources.iter().filter(|(p, _)| lang_of(p).is_some_and(|l| family.contains(&l))).map(|(p, t)| (p.clone(), t.clone())).collect();
+        if own.is_empty() {
+            continue;
+        }
+        let mut trees = BTreeMap::new();
+        for (path, text) in &own {
+            match lang_of(path).and_then(|lang| parse(lang, text)) {
+                Some(tree) => {
+                    trees.insert(path.clone(), tree);
+                }
+                None => skipped.push(format!("{path}: not parsed")),
+            }
+        }
+        out.extend(match family[0] {
+            Lang::Python => python(&own, &trees),
+            Lang::Java => java(&own, &trees),
+            Lang::Go => go::read(root, files, &own, &trees),
+            Lang::C | Lang::Cpp => clike::read(&own, &trees),
+            Lang::Zig => zig::read(&own, &trees),
+        });
+    }
+    (out, skipped)
+}
+
 // ------------------------------------------------------------------ items
 
 /// The definitions in `node`'s body called `name`, with their decorators.
@@ -510,7 +609,7 @@ fn items_in<'t>(lang: Lang, container: Node<'t>, name: &str, src: &str) -> Vec<N
             let body = if container.kind() == "module" { Some(container) } else { python_definition(container).and_then(|d| d.child_by_field_name("body")) };
             body.map(named).unwrap_or_default().into_iter().filter(|n| python_definition(*n).is_some() && python_name(*n, src) == name).collect()
         }
-        Lang::Java => {
+        _ => {
             let members = if container.kind() == "program" { named(container) } else { java_members(container) };
             members
                 .into_iter()
@@ -523,6 +622,12 @@ fn items_in<'t>(lang: Lang, container: Node<'t>, name: &str, src: &str) -> Vec<N
 
 /// `function`, `Class` or `Class::method` in the file.
 fn find<'t>(lang: Lang, root: Node<'t>, item: &str, src: &str) -> Vec<Node<'t>> {
+    match lang {
+        Lang::Go => return go::find(root, item, src),
+        Lang::C | Lang::Cpp => return clike::find(root, item, src),
+        Lang::Zig => return zig::find(root, item, src),
+        Lang::Python | Lang::Java => {}
+    }
     match item.rsplit_once("::") {
         None => items_in(lang, root, item, src),
         Some((of, name)) => items_in(lang, root, of, src).into_iter().flat_map(|owner| items_in(lang, owner, name, src)).collect(),
@@ -536,13 +641,13 @@ fn docstring(node: Node) -> bool {
         && node.parent().is_some_and(|p| matches!(p.kind(), "block" | "module") && named(p).first() == Some(&node))
 }
 
-/// The tree under `node` as text, without comments or docstrings.
-fn shape(node: Node, src: &str, out: &mut String) {
+/// The tree under `node` as text, without comments or Python's docstrings.
+fn shape(lang: Lang, node: Node, src: &str, out: &mut String) {
     let out = std::cell::RefCell::new(out);
     walk(
         node,
         |n| {
-            if n.is_extra() || docstring(n) {
+            if n.is_extra() || n.kind() == "comment" || (lang == Lang::Python && docstring(n)) {
                 return false;
             }
             let mut out = out.borrow_mut();
@@ -570,7 +675,7 @@ pub(crate) fn meaning(lang: Lang, text: &str, item: Option<&str>) -> Option<Stri
         return None;
     }
     let mut out = String::new();
-    nodes.into_iter().for_each(|n| shape(n, text, &mut out));
+    nodes.into_iter().for_each(|n| shape(lang, n, text, &mut out));
     Some(out)
 }
 
@@ -583,5 +688,5 @@ pub(crate) fn lines_of(lang: Lang, text: &str, item: &str) -> Option<(usize, usi
 }
 
 #[cfg(test)]
-#[path = "pyjava_tests.rs"]
+#[path = "treesit_tests.rs"]
 mod tests;

@@ -215,7 +215,7 @@ function editRule(rule) {
       h('label', {}, 'What must hold'), text,
       h('label', {}, 'Code it is about'), chosen, h('div', { class: 'vz-add' }, file, item, h('button', { class: 'ghost', onclick: addLink }, 'Add link')), files, items,
       h('label', {}, 'Test command'), h('div', { class: 'field' }, test),
-      h('p', {}, 'Saving writes .cockpit/rules.json. A new link is taken as reviewed against the code as it is now. In Rust, Python and Java, an item can be a function, a type or class, or Type::method.'), problem),
+      h('p', {}, 'Saving writes .cockpit/rules.json. A new link is taken as reviewed against the code as it is now. In Rust, Python, Java, Go, C, C++ and Zig, an item can be a function, a type or class, or Type::method.'), problem),
     h('div', { class: 'sf' }, h('span', { class: 'note' }), h('button', { class: 'ghost', onclick: () => closeLayer() }, 'Cancel'), h('button', { class: 'go', onclick: save }, 'Save rule'))), () => loadRules(true));
   text.focus();
 }

@@ -122,10 +122,12 @@ fn module_table(map: &RepoMap, modules: &[&Module]) -> String {
     out.join("\n")
 }
 
-/// Field types that hold many, in Rust, Python and Java.
-const MANY: [&str; 20] = [
+/// Field types that hold many, in each language the map parses.
+const MANY: [&str; 28] = [
     "Vec<", "HashMap<", "BTreeMap<", "HashSet<", "BTreeSet<", "VecDeque<", "[", "list[", "List[", "dict[", "Dict[", "set[", "Set[", "Sequence[", "List<", "Map<", "Set<",
     "Collection<", "Iterable<", "[]",
+    // Go's maps, C++'s containers, Zig's lists.
+    "map[", "vector<", "deque<", "unordered_map<", "unordered_set<", "std::map<", "std::set<", "ArrayList(",
 ];
 
 /// `list[X]` as `list<X>`; a Rust array, `[u8; 4]`, or a Java one, `X[]`,
@@ -156,11 +158,18 @@ fn mermaid_type(ty: &str) -> String {
         [one] if ty.contains('|') => one.to_string(),
         _ => python_generics(ty),
     };
+    // C, C++, Go and Zig: what a type is made of around its name, such as
+    // `const`, `struct`, pointers and slices, is left out.
+    let ty = ty.replace(['*', '?', '!'], "").replace("[]", "");
+    let ty = ty.split_whitespace().filter(|w| !matches!(*w, "const" | "volatile" | "struct" | "union" | "enum" | "class" | "unsigned" | "signed")).collect::<Vec<_>>().join(" ");
+    // `unsigned int`, `struct reading`: plain words, the last of which is the type.
+    let words_only = ty.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | ' ' | ':' | '.'));
+    let ty = if words_only { ty.rsplit(' ').next().unwrap_or(&ty).to_string() } else { ty };
     let mut plain = ty.replace('&', "");
     if let Some(rest) = plain.strip_prefix('\'') {
         plain = rest.split_once(' ').map_or(rest, |(_, t)| t).to_string();
     }
-    // The last part of a path: `a::B`, or `a.B` in Python and Java.
+    // The last part of a path: `a::B`, or `a.B` in Python, Java, Go and Zig.
     let name = |s: &str| s.rsplit("::").next().unwrap_or(s).rsplit('.').next().unwrap_or(s).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<String>();
     let out = match plain.split_once('<') {
         Some((outer, rest)) => {
@@ -177,6 +186,9 @@ fn mermaid_type(ty: &str) -> String {
 }
 
 fn classes(types: &[&TypeInfo]) -> String {
+    // A name Mermaid can take as a class: a plain identifier.
+    let types: Vec<&TypeInfo> = types.iter().copied().filter(|t| !t.name.is_empty() && t.name.chars().all(|c| c.is_alphanumeric() || c == '_')).collect();
+    let types = types.as_slice();
     // A diagram cannot have two classes of one name.
     let mut seen: HashMap<&str, usize> = HashMap::new();
     let names: Vec<String> = types
@@ -283,8 +295,17 @@ fn drafts(map: &RepoMap, flows: &[(String, String)]) -> Vec<Draft> {
     if has("java") {
         limits.push_str(" In Java, a reference is a use of a type through the imports and the package; reflection and generated code are not seen.");
     }
-    if has("python") || has("java") {
-        limits.push_str(" Python and Java tests are left out.");
+    if has("go") {
+        limits.push_str(" In Go, a file refers to the files that declare the names it uses, through its imports and its own package; a local that shadows a package's name is not told apart from it.");
+    }
+    if has("c") || has("cpp") {
+        limits.push_str(" In C and C++, a reference is an `#include` of a file here, whichever `#if` it is under; uses of what a header declares are not counted one by one.");
+    }
+    if has("zig") {
+        limits.push_str(" In Zig, a reference is an `@import` of a file here and each use of its name; packages from `build.zig` are not followed.");
+    }
+    if ["python", "java", "go", "c", "cpp", "zig"].iter().any(|l| has(l)) {
+        limits.push_str(" Their tests are left out.");
     }
     if !flows.is_empty() {
         index.push("\n## Processes\n\nWritten or drafted by hand; each page says whether a person has reviewed it.\n".to_string());

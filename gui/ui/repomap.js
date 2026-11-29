@@ -364,7 +364,7 @@ function drawMapDetail(usedBy, reach) {
     h('p', { class: 'muted' }, 'Drag an area by its name to put it elsewhere; the order is kept in .cockpit/map.json.'),
     map.areas_ordered ? h('button', { class: 'ghost', onclick: () => saveAreaOrder([]) }, 'Usual order of areas') : null,
     h('p', { class: 'muted' }, map.areas_chosen ? 'Areas come from .cockpit/map.json in the repository.' : 'Areas are folders. To group modules your way, add .cockpit/map.json: {"areas":[{"name":"…","paths":["src/x/"]}]}'),
-    h('p', { class: 'muted' }, 'Rust, Python and Java are parsed; their tests are left out. JavaScript and TypeScript are matched by text, which is rougher. Other languages are not shown. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen.'),
+    h('p', { class: 'muted' }, 'Rust, Python, Java, Go, C, C++ and Zig are parsed; their tests are left out. JavaScript and TypeScript are matched by text, which is rougher. Other languages are not shown. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen.'),
     map.skipped.length ? h('div', { class: 'vz-callout red' }, `Left out:\n${map.skipped.slice(0, 12).join('\n')}`) : null);
 }
 

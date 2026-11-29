@@ -46,6 +46,10 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 tree-sitter = "0.27.2"
 tree-sitter-python = "0.25.0"
 tree-sitter-java = "0.23.5"
+tree-sitter-go = "0.25.0"
+tree-sitter-c = "0.24.2"
+tree-sitter-cpp = "0.23.4"
+tree-sitter-zig = "1.1.2"
 
 # vt100 0.15's Grid::visible_rows computes `rows_len - scrollback_offset`,
 # which underflows once a pane is scrolled back further than it is tall. In

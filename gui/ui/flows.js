@@ -577,7 +577,7 @@ function stepDialog(flow, which, i, from = null) {
       h('label', {}, 'Label'), h('div', { class: 'field' }, text),
       h('label', {}, 'Code it is about'), h('div', { class: 'field' }, code), known,
       state ? null : h('label', { class: 'vz-check' }, dashed, ' Dashed, as a reply is drawn'),
-      h('p', {}, 'Saving writes the page. In Rust, Python and Java a link can name one item, as file#function or file#Type::method.'), problem),
+      h('p', {}, 'Saving writes the page. In Rust, Python, Java, Go, C, C++ and Zig a link can name one item, as file#function or file#Type::method.'), problem),
     h('div', { class: 'sf' }, h('span', { class: 'note' }),
       step ? h('button', { class: 'ghost', onclick: () => deleteStep(flow, which, i) }, 'Delete') : null,
       h('button', { class: 'ghost', onclick: () => closeLayer() }, 'Cancel'), h('button', { class: 'go', onclick: save }, 'Save'))));

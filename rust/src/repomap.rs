@@ -13,8 +13,8 @@
 //! script in the same folder declares; and calls to Tauri commands by name.
 //! That is rougher than the Rust side.
 //!
-//! Python and Java are parsed with Tree-sitter (see `pyjava`); their tests are
-//! left out.
+//! Python, Java, Go, C, C++ and Zig are parsed with Tree-sitter (see
+//! `treesit`); their tests are left out.
 
 use anyhow::{anyhow, Result};
 use proc_macro2::{TokenStream, TokenTree};
@@ -105,13 +105,17 @@ fn language(path: &str) -> Option<&'static str> {
         "ts" | "tsx" | "mts" | "cts" => Some("typescript"),
         "py" | "pyi" => Some("python"),
         "java" => Some("java"),
+        "go" => Some("go"),
+        "c" | "h" => Some("c"),
+        "cc" | "cpp" | "cxx" | "c++" | "hpp" | "hh" | "hxx" | "h++" | "ipp" | "tpp" => Some("cpp"),
+        "zig" => Some("zig"),
         _ => None,
     }
 }
 
 fn is_generated(path: &str) -> bool {
     let bounded = format!("/{path}");
-    ["/node_modules/", "/vendor/", "/target/", "/dist/", "/build/gen/"].iter().any(|part| bounded.contains(part)) || path.ends_with(".min.js") || path.ends_with(".d.ts")
+    ["/node_modules/", "/vendor/", "/target/", "/dist/", "/build/gen/", "/third_party/", "/zig-cache/", "/.zig-cache/", "/zig-out/"].iter().any(|part| bounded.contains(part)) || path.ends_with(".min.js") || path.ends_with(".d.ts")
 }
 
 /// The files git knows about, plus new ones it does not ignore.
@@ -722,7 +726,7 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
     let crates = crates(root, &files);
     let mut skipped = Vec::new();
     let (mut rust, mut scripts, mut parsed_elsewhere) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
-    let wanted: Vec<&String> = files.iter().filter(|f| language(f).is_some() && !is_generated(f) && !crate::pyjava::is_test(f)).collect();
+    let wanted: Vec<&String> = files.iter().filter(|f| language(f).is_some() && !is_generated(f) && !crate::treesit::is_test(f)).collect();
     if wanted.len() > MAX_FILES {
         skipped.push(format!("{} files beyond the first {MAX_FILES}", wanted.len() - MAX_FILES));
     }
@@ -737,7 +741,7 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
         }
         match read_source(root, path) {
             Ok(text) if path.ends_with(".rs") => rust.insert(path.clone(), text),
-            Ok(text) if crate::pyjava::lang_of(path).is_some() => parsed_elsewhere.insert(path.clone(), text),
+            Ok(text) if crate::treesit::lang_of(path).is_some() => parsed_elsewhere.insert(path.clone(), text),
             Ok(text) => scripts.insert(path.clone(), text),
             Err(why) => {
                 skipped.push(format!("{path}: {why}"));
@@ -778,28 +782,19 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
             types: Vec::new(),
         });
     }
-    for lang in [crate::pyjava::Lang::Python, crate::pyjava::Lang::Java] {
-        let sources: BTreeMap<String, String> = parsed_elsewhere.iter().filter(|(p, _)| crate::pyjava::lang_of(p) == Some(lang)).map(|(p, t)| (p.clone(), t.clone())).collect();
-        let mut trees = BTreeMap::new();
-        for (path, text) in &sources {
-            match crate::pyjava::parse(lang, text) {
-                Some(tree) => {
-                    trees.insert(path.clone(), tree);
-                }
-                None => skipped.push(format!("{path}: not parsed")),
-            }
+    let (read, not_parsed) = crate::treesit::read_all(root, &files, &parsed_elsewhere);
+    skipped.extend(not_parsed);
+    for (path, found) in read {
+        if found.rough {
+            skipped.push(format!("{path}: read in part, some of it did not parse"));
         }
-        let read = match lang {
-            crate::pyjava::Lang::Python => crate::pyjava::python(&sources, &trees),
-            crate::pyjava::Lang::Java => crate::pyjava::java(&sources, &trees),
+        let text = &parsed_elsewhere[&path];
+        // A `.h` is C until it reads as C++.
+        let lang = match language(&path) {
+            Some("c") if path.ends_with(".h") && crate::treesit::looks_cpp(text) => "cpp",
+            other => other.unwrap_or("text"),
         };
-        for (path, found) in read {
-            if found.rough {
-                skipped.push(format!("{path}: read in part, some of it did not parse"));
-            }
-            let text = &sources[&path];
-            modules.push(Module { id: path.clone(), name: short_name(&path), language: language(&path).unwrap_or("python"), lines: text.lines().count(), area: String::new(), uses: found.uses, types: found.types });
-        }
+        modules.push(Module { id: path.clone(), name: short_name(&path), language: lang, lines: text.lines().count(), area: String::new(), uses: found.uses, types: found.types });
     }
     let present: BTreeSet<String> = modules.iter().map(|m| m.id.clone()).collect();
     for m in &mut modules {
@@ -994,9 +989,9 @@ fn named_items(items: &[syn::Item], of: Option<&str>, name: &str, out: &mut Vec<
 }
 
 /// What the code a link points at amounts to, as a hash: None if it is not
-/// there. For Rust, Python and Java, layout and comments do not count (nor
-/// tests in Rust); a link can name one item (`function`, `Type`, or
-/// `Type::method`). Other files are taken whole, with either kind of line
+/// there. For Rust and the languages in `treesit` (Python, Java, Go, C, C++
+/// and Zig), layout and comments do not count (nor tests in Rust); a link can
+/// name one item (`function`, `Type`, or `Type::method`). Other files are taken whole, with either kind of line
 /// ending.
 pub fn fingerprint(root: &Path, path: &str, item: Option<&str>) -> Result<Option<String>> {
     if !root.join(path).exists() {
@@ -1019,9 +1014,9 @@ pub fn excerpt(root: &Path, path: &str, item: Option<&str>) -> Result<Option<(us
     let lines: Vec<&str> = text.lines().collect();
     let (first, last) = match item {
         None => (1, lines.len()),
-        Some(item) if crate::pyjava::lang_of(path).is_some() => {
-            let lang = crate::pyjava::lang_of(path).expect("checked above");
-            let Some(found) = crate::pyjava::lines_of(lang, &text, item) else { return Ok(None) };
+        Some(item) if crate::treesit::lang_of(path).is_some() => {
+            let lang = crate::treesit::lang_of(path).expect("checked above");
+            let Some(found) = crate::treesit::lines_of(lang, &text, item) else { return Ok(None) };
             found
         }
         Some(item) => {
@@ -1067,14 +1062,14 @@ fn fingerprint_text(path: &str, text: &str, item: Option<&str>) -> Result<Option
         let mut out = String::new();
         found.into_iter().for_each(|tokens| plain_tokens(tokens, &mut out));
         out
-    } else if let Some(lang) = crate::pyjava::lang_of(path) {
-        match crate::pyjava::meaning(lang, text, item) {
+    } else if let Some(lang) = crate::treesit::lang_of(path) {
+        match crate::treesit::meaning(lang, text, item) {
             Some(meaning) => meaning,
             None if item.is_some() => return Ok(None),
             None => return Err(anyhow!("{path} could not be parsed")),
         }
     } else if item.is_some() {
-        return Err(anyhow!("{path}: one item of a file can be linked only in Rust, Python and Java; link the whole file"));
+        return Err(anyhow!("{path}: one item of a file can be linked only in Rust, Python, Java, Go, C, C++ and Zig; link the whole file"));
     } else {
         text.to_string()
     };

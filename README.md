@@ -213,16 +213,18 @@ tayson rules check         what needs a look: exit 1 if anything does
 tayson rules run <id>      run a rule's test
 ```
 
-- **Map.** Each Rust, Python, Java or JavaScript/TypeScript file is a module.
-  Rust, Python and Java are parsed, and their tests left out; JavaScript is
-  matched by text. To group modules your way, add
+- **Map.** Each Rust, Python, Java, Go, C, C++, Zig or JavaScript/TypeScript
+  file is a module. All but JavaScript and TypeScript are parsed, and their
+  tests left out; JavaScript is matched by text. A Go file refers to the files
+  that declare the names it uses; a C or C++ file to the headers it includes;
+  a Zig file to the files it imports. To group modules your way, add
   `.cockpit/map.json`: `{"areas":[{"name":"…","paths":["src/x/","src/y.rs"]}]}`.
   Dragging areas in the desktop app keeps their order there too, as `"order"`.
 - **Docs.** A package diagram and each area's modules and public types, as
   Markdown with Mermaid. Only the text between `cockpit:begin` and
   `cockpit:end` is replaced.
 - **Rules.** `.cockpit/rules.json` holds what must hold, the code it is about
-  (a file, or in Rust, Python or Java one function, type or method) and an optional test command. A
+  (a file, or in Rust, Python, Java, Go, C, C++ or Zig one function, type or method) and an optional test command. A
   rule is flagged when that code changes, ignoring comments and layout, here or
   in another worktree's own work. A test runs only after you approve that exact
   command on this computer, because the file comes with the repository. Results

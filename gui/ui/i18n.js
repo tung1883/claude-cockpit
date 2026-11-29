@@ -251,8 +251,12 @@ const VI = {
   '· result may not be the test’s': '· kết quả có thể không phải của kiểm thử', 'Dashed, as a reply is drawn': 'Nét đứt, như cách vẽ một lời đáp',
   'Areas are folders. To group modules your way, add .cockpit/map.json: {"areas":[{"name":"…","paths":["src/x/"]}]}':
     'Các khu vực là thư mục. Để nhóm module theo ý bạn, thêm .cockpit/map.json: {"areas":[{"name":"…","paths":["src/x/"]}]}',
-  'Rust, Python and Java are parsed; their tests are left out. JavaScript and TypeScript are matched by text, which is rougher. Other languages are not shown. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen.':
-    'Rust, Python và Java được phân tích cú pháp; phần kiểm thử được bỏ qua. JavaScript và TypeScript được so khớp theo văn bản, nên thô hơn. Các ngôn ngữ khác không được hiển thị. Lời gọi qua trait, interface hay giá trị, và những gì quyết định lúc chạy, đều không thấy được.',
+  'Rust, Python, Java, Go, C, C++ and Zig are parsed; their tests are left out. JavaScript and TypeScript are matched by text, which is rougher. Other languages are not shown. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen.':
+    'Rust, Python, Java, Go, C, C++ và Zig được phân tích cú pháp; phần kiểm thử được bỏ qua. JavaScript và TypeScript được so khớp theo văn bản, nên thô hơn. Các ngôn ngữ khác không được hiển thị. Lời gọi qua trait, interface hay giá trị, và những gì quyết định lúc chạy, đều không thấy được.',
+  'Saving writes the page. In Rust, Python, Java, Go, C, C++ and Zig a link can name one item, as file#function or file#Type::method.':
+    'Lưu sẽ ghi trang. Với Rust, Python, Java, Go, C, C++ và Zig, một liên kết có thể chỉ tới một mục, như file#function hoặc file#Type::method.',
+  'Saving writes .cockpit/rules.json. A new link is taken as reviewed against the code as it is now. In Rust, Python, Java, Go, C, C++ and Zig, an item can be a function, a type or class, or Type::method.':
+    'Lưu sẽ ghi .cockpit/rules.json. Liên kết mới được coi như đã xem xét với mã hiện tại. Với Rust, Python, Java, Go, C, C++ và Zig, một mục có thể là hàm, kiểu hoặc lớp, hay Type::method.',
   'Pages live in docs/architecture. Diagrams are made from the code, without AI. Text outside cockpit’s markers is yours. “Up to date” says the diagrams match the code, not that the text still does.':
     'Các trang nằm trong docs/architecture. Sơ đồ được tạo từ mã, không dùng AI. Văn bản ngoài dấu mốc của cockpit là của bạn. “Đã cập nhật” nghĩa là sơ đồ khớp với mã, không phải phần văn bản vẫn còn đúng.',
   'No model is linked to this process. A model describes its steps in Quint. Checking it tries every order of the steps, and every step failing, for a state that breaks a rule: two hand-offs at once, say. It runs on this computer and uses no AI.':
