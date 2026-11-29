@@ -837,14 +837,21 @@ function drawMenu() {
 
 function drawDock() {
   const apps = [
-    ['i-term', 'Workspace', ['#3A4358', '#171D27'], () => { state.screen = 'workspace'; render(); focusTerminal(); }, state.screen === 'workspace'],
-    ['i-plus', 'New pane', ['#6AA8FF', '#2753D6'], () => newPane()], ['i-clock', 'Sessions', ['#3FDCA0', '#149E6E'], showSessions, state.screen === 'sessions'],
-    ['i-branch', 'Branches', ['#FF8FB8', '#E0447F'], showBranches, state.screen === 'branches'],
-    ['i-search', 'Search', ['#A08BFF', '#6D5EF5'], palette], ['i-swap', 'Hand off', ['#FF9A6B', '#EE5A24'], () => handOffPane(state.panes.get(state.focus))],
-    ['i-book', 'Memory & notes', ['#FFD25A', '#F29A0C'], showMemory, state.screen === 'memory'],
-    ['i-gear', 'Settings', ['#9AA3B5', '#5B6478'], showSettings, state.screen === 'settings'],
+    ['d-term', 'Workspace', ['#5A6683', '#1E2534'], () => { state.screen = 'workspace'; render(); focusTerminal(); }, state.screen === 'workspace'],
+    ['d-new', 'New pane', ['#7DB8FF', '#2C5FE0'], () => newPane()],
+    // The tools, after a divider.
+    null,
+    ['d-sessions', 'Sessions', ['#52E3B0', '#0F9468'], showSessions, state.screen === 'sessions'],
+    ['d-branch', 'Branches', ['#FF9DC5', '#D63F7A'], showBranches, state.screen === 'branches'],
+    ['d-search', 'Search', ['#AE9FFF', '#6450F0'], palette], ['d-swap', 'Hand off', ['#FFAC7C', '#E9572A'], () => handOffPane(state.panes.get(state.focus))],
+    ['d-notes', 'Memory & notes', ['#FFDA6A', '#EC960E'], showMemory, state.screen === 'memory'],
+    ['d-settings', 'Settings', ['#AEB6C8', '#56607A'], showSettings, state.screen === 'settings'],
   ];
-  $('dock').replaceChildren(...apps.map(([name, title, [a, b], action, on]) => h('button', { class: 'app-i' + (on ? ' on' : ''), style: { '--a': a, '--b': b }, 'aria-label': title, onclick: action }, icon(name), h('span', {}, title))),
+  $('dock').replaceChildren(...apps.map((app) => {
+    if (!app) return h('i', { class: 'dock-sep', 'aria-hidden': 'true' });
+    const [name, title, [a, b], action, on] = app;
+    return h('button', { class: 'app-i' + (on ? ' on' : ''), style: { '--a': a, '--b': b }, 'aria-label': title, onclick: action }, icon(name, 'dk'), h('span', {}, title));
+  }),
     h('button', { class: 'dockx', title: 'Close dock', 'aria-label': 'Close dock', onclick: () => setDock(true) }, icon('i-x')));
 }
 
