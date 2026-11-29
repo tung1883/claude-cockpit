@@ -233,6 +233,12 @@ async function removeAccount(entry) {
   showSettings();
 }
 
+/** A grid of wallpapers to choose from, the one in use ticked. */
+function wallPicks(list) {
+  return h('div', { class: 'walls' }, ...list.map(([id, name, hint]) => h('button', { class: 'wall-pick' + (id === wallpaperNow ? ' on' : ''), title: hint, 'aria-pressed': String(id === wallpaperNow), onclick: () => { chooseWallpaper(id); showSettings(); } },
+    h('span', { class: 'thumb' }, id === 'aurora' ? null : wallpaperDrawing(id, 320, 200)), h('b', {}, name))));
+}
+
 async function showSettings() {
   state.screen = 'settings';
   render();
@@ -249,8 +255,10 @@ async function showSettings() {
         h('div', { class: 'ph' }, 'This app'),
         toggle(document.body.classList.contains('night'), 'Night mode', 'Darker panels, and a darker Aurora', () => { toggleNight(); showSettings(); }),
         h('div', { class: 'ph' }, 'Wallpaper'),
-        h('div', { class: 'walls' }, ...WALLPAPERS.map(([id, name, hint]) => h('button', { class: 'wall-pick' + (id === wallpaperNow ? ' on' : ''), title: hint, 'aria-pressed': String(id === wallpaperNow), onclick: () => { chooseWallpaper(id); showSettings(); } },
-          h('span', { class: 'thumb' }, id === 'aurora' ? null : wallpaperDrawing(id, 320, 200)), h('b', {}, name)))),
+        wallPicks(WALLPAPERS.filter((w) => w[3] !== 'vn')),
+        h('div', { class: 'ph' }, 'Việt Nam'),
+        h('p', { class: 'walls-note' }, 'The bronze drums of Đông Sơn, the legend of Hồng Bàng, lotus ponds and the rice terraces of the north. These bring the Tây Sơn colours: vermilion and lacquer.'),
+        wallPicks(WALLPAPERS.filter((w) => w[3] === 'vn')),
         toggle(!document.body.classList.contains('no-dock'), 'Dock', 'The bar of buttons along the bottom', () => { setDock(!document.body.classList.contains('no-dock')); showSettings(); }),
         h('div', { class: 'ph' }, 'Started in'),
         h('p', { class: 'plain' }, state.about.cwd))),
