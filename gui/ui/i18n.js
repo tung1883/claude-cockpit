@@ -20,6 +20,7 @@ const VI = {
   'Search': 'Tìm', 'Hand off': 'Chuyển giao', 'All sessions': 'Tất cả phiên', 'Branches and diffs': 'Nhánh và thay đổi',
   'Repository map': 'Bản đồ kho mã', 'Architecture docs': 'Tài liệu kiến trúc', 'Rules and tests': 'Quy tắc và kiểm thử',
   'Processes: state and sequence diagrams': 'Quy trình: sơ đồ trạng thái và trình tự', 'Actions': 'Thao tác',
+  'Minimize': 'Thu nhỏ', 'Maximize': 'Phóng to cửa sổ',
   'Next wallpaper': 'Hình nền tiếp theo', 'Night mode: darker panels': 'Chế độ đêm: bảng tối hơn',
   'Hand off the current pane': 'Chuyển giao khung hiện tại', 'Quit': 'Thoát', 'Quit Tayson?': 'Thoát Tayson?',
 

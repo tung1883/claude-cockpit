@@ -20,6 +20,7 @@ const state = {
   clock: 0,
   limit: null, // the account to announce
   layer: null, // the open overlay
+  maximized: false,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -822,7 +823,7 @@ function drawSide() {
 function drawMenu() {
   const menu = $('menu');
   const closed = document.body.classList.contains('no-dock');
-  const signature = [state.about.cwd, state.panes.size, closed].join('|');
+  const signature = [state.about.cwd, state.panes.size, closed, state.maximized].join('|');
   if (menu.dataset.signature === signature) return;
   const popped = menu.dataset.dock === 'open' && closed;
   menu.dataset.signature = signature;
@@ -832,7 +833,26 @@ function drawMenu() {
     h('button', { class: 'searchp glass', onclick: palette }, icon('i-search'), h('span', {}, 'Search sessions and actions'), h('kbd', {}, 'Ctrl Shift K')),
     closed ? h('button', { class: 'mb glass' + (popped ? ' pop' : ''), title: 'Show dock', 'aria-label': 'Show dock', onclick: () => setDock(false) }, icon('i-dock')) : null,
     h('button', { class: 'mb glass', title: 'Night mode', 'aria-label': 'Night mode', onclick: toggleNight }, icon('i-moon')),
-    h('button', { class: 'newb', title: 'Ctrl+Shift+N', onclick: () => newPane() }, icon('i-plus'), 'New pane')].filter(Boolean));
+    h('button', { class: 'newb', title: 'Ctrl+Shift+N', onclick: () => newPane() }, icon('i-plus'), 'New pane'),
+    // The window's own buttons, as the app draws its title bar itself.
+    h('div', { class: 'winb' },
+      h('button', { title: 'Minimize', 'aria-label': 'Minimize', onclick: () => appWindow.minimize() }, icon('w-min', 'wi')),
+      h('button', { title: state.maximized ? 'Restore' : 'Maximize', 'aria-label': state.maximized ? 'Restore' : 'Maximize', onclick: () => appWindow.toggleMaximize() }, icon(state.maximized ? 'w-restore' : 'w-max', 'wi')),
+      h('button', { class: 'close', title: 'Close', 'aria-label': 'Close', onclick: () => appWindow.close() }, icon('w-close', 'wi')))].filter(Boolean));
+}
+
+/** Keeps the maximize button's look in step with the window. */
+async function watchMaximized() {
+  const check = async () => {
+    const now = await appWindow.isMaximized().catch(() => false);
+    if (now !== state.maximized) {
+      state.maximized = now;
+      document.body.classList.toggle('maximized', now);
+      drawMenu();
+    }
+  };
+  await check();
+  await appWindow.onResized(check);
 }
 
 function drawDock() {
@@ -1001,6 +1021,7 @@ async function start() {
   setLanguage(stored.get('lang') || 'en');
   setWallpaper(stored.get('wallpaper') || 'aurora');
   if (stored.get('dockClosed')) document.body.classList.add('no-dock');
+  watchMaximized().catch(() => {});
   // xterm measures the font when it opens, so it must be there.
   await Promise.all([document.fonts.load('13px "JetBrains Mono"'), document.fonts.load('bold 13px "JetBrains Mono"')]).catch(() => {});
   await listen('pane-output', ({ payload }) => state.panes.get(payload.key)?.term.write(bytesOf(payload.data)));

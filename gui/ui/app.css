@@ -59,6 +59,14 @@ kbd{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(
 .mb{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;flex:none}
 .mb.pop{animation:pop .25s ease-out}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
+/* The window's buttons, where the Windows title bar used to be. */
+.winb{display:flex;align-items:center;gap:2px;margin-left:4px;margin-right:-4px}
+.winb button{width:38px;height:30px;border-radius:9px;display:grid;place-items:center;color:#ffffffd8}
+.winb button:hover{background:rgba(255,255,255,.16);color:#fff}
+.winb button.close:hover{background:#E5484D;color:#fff}
+.wi{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+/* Without a frame, a thin edge keeps the window apart from what is behind it. */
+body:not(.maximized) #app{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .newb{height:32px;border-radius:16px;padding:0 15px 0 11px;display:flex;align-items:center;gap:6px;background:#fff;color:#1B2030;font-weight:800;white-space:nowrap}
 
 /* sidebar */
