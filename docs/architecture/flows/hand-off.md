@@ -7,6 +7,8 @@ stateDiagram-v2
     [*] --> checking
     %% code: gui/src-tauri/src/host.rs#hand_off
     checking --> refused : not Claude, or no session yet
+    %% code: rust/src/handoff.rs#copy_session
+    checking --> refused : session not in its account
     %% code: rust/src/handoff.rs#Lock::take
     checking --> refused : another hand-off is under way
     %% code: rust/src/handoff.rs#copy_between
@@ -27,7 +29,8 @@ stateDiagram-v2
 ```
 
 Undoing removes only what this hand-off made: what the other account held
-before stays. One hand-off of a session into an account runs at a time, until
+before stays, though a file it already had under the same name (a file-history
+entry of this session, say) is written over, not taken back. One hand-off of a session into an account runs at a time, until
 its pane has started; the model below checks why that matters.
 
 ```mermaid
