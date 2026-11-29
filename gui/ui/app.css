@@ -228,7 +228,7 @@ button.setting:hover{background:rgba(120,130,160,.14)}
 .switch.on{background:var(--violet)}
 .switch.on::after{left:17px}
 .plain{padding:2px 8px;font:500 11px var(--mono);opacity:.8;overflow-wrap:anywhere;user-select:text}
-@media (max-height:700px){.app-i{width:40px;height:40px}.dock{height:60px}}
+@media (max-height:700px){.app-i{width:40px;height:40px;border-radius:12px}.dk{width:22px;height:22px}.dock{height:60px}.dock-sep{height:28px}}
 
 /* narrow windows */
 .branches .wt b{flex:none}
@@ -474,14 +474,21 @@ body:not(.night) .light .vz-foot{opacity:.95;color:#4a5470}
 @media (max-width:1100px){#codemap{grid-template-columns:minmax(0,1fr) 250px}#archdocs,#flows{grid-template-columns:210px minmax(0,1fr)}#cm-sub,#rl-sub,#ad-why,#fl-sub{display:none}.vz-add{grid-template-columns:1fr}}
 
 /* dock */
-.dock{position:absolute;left:calc(260px + (100% - 272px)/2);transform:translateX(-50%);bottom:12px;height:68px;padding:0 14px;border-radius:26px;display:flex;align-items:center;gap:12px;background:var(--g2);box-shadow:0 16px 36px rgba(5,8,25,.35)}
+.dock{position:absolute;left:calc(260px + (100% - 272px)/2);transform:translateX(-50%);bottom:12px;height:70px;padding:0 13px;border-radius:24px;display:flex;align-items:center;gap:11px;background:var(--g2);border:1px solid var(--edge);backdrop-filter:blur(22px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 18px 40px rgba(5,8,25,.4)}
+.dock-sep{width:1px;height:34px;margin:0 2px;background:linear-gradient(transparent,rgba(255,255,255,.35),transparent)}
 .no-dock .dock{display:none}
-.app-i{width:46px;height:46px;border-radius:24%;display:grid;place-items:center;position:relative;background:linear-gradient(160deg,var(--a),var(--b));box-shadow:inset 0 1px 0 #fff6,0 4px 10px #0004;transition:transform .15s}
-.app-i .ic{width:23px;height:23px}
-.app-i:hover{transform:translateY(-6px) scale(1.07)}
-.app-i.on::after{content:"";position:absolute;bottom:-7px;width:4px;height:4px;border-radius:50%;background:#fff}
-.app-i span{position:absolute;top:-34px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;background:#111729ee;opacity:0;pointer-events:none}
-.app-i:hover span,.app-i:focus-visible span{opacity:1}
+/* A tile: flat, its colour from light at the top left to deep at the bottom
+   right, with a small plain shadow to sit on the bar. */
+.app-i{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;position:relative;color:#fff;background:linear-gradient(150deg,var(--a) 0%,var(--b) 100%);
+  box-shadow:0 2px 4px rgba(0,0,0,.2);
+  transition:transform .26s cubic-bezier(.2,.9,.3,1.35),box-shadow .2s}
+.dk{width:29px;height:29px;position:relative;fill:none;stroke:none}
+.app-i:hover{transform:translateY(-7px) scale(1.1);box-shadow:0 4px 8px rgba(0,0,0,.22)}
+.app-i:active{transform:translateY(-3px) scale(.97);transition-duration:.08s}
+.app-i.on::after{content:"";position:absolute;bottom:-9px;width:14px;height:4px;border-radius:2px;background:rgba(255,255,255,.92)}
+.app-i span{position:absolute;top:-38px;left:50%;transform:translateX(-50%) translateY(4px);white-space:nowrap;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:9px;background:#111729f0;box-shadow:0 6px 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
+.app-i span::after{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:1px}
+.app-i:hover span,.app-i:focus-visible span{opacity:1;transform:translateX(-50%) translateY(0)}
 .dockx{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:#1c2238;border:1px solid var(--edge);box-shadow:0 4px 10px #0006}
 .dockx:hover{background:var(--warn)}
 .dockx .ic{width:12px;height:12px;stroke-width:2.6}
