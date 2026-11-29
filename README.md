@@ -16,6 +16,8 @@ small; the sources are in `gui/src-tauri/icons/source/`.
 
 Requirements: Rust and Claude Code already installed.
 
+The desktop app installs separately: see [gui/README.md](gui/README.md).
+
 ```powershell
 cargo install --path rust --bin tayson --bin tson
 tayson add personal

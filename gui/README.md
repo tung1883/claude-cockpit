@@ -4,7 +4,24 @@ A window for tayson: the same accounts, sessions, saved layouts and handoff as t
 terminal app, with panes drawn by xterm.js. It is built with Tauri and shares
 the Rust code in `../rust`.
 
-## Build and run (Windows)
+## Install (Windows)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-desktop.ps1
+```
+
+This builds the installer (`cargo tauri build`, which needs `cargo install
+tauri-cli`), installs it for your user in `%LOCALAPPDATA%\Tayson` without
+asking for admin rights, and opens the app. It is listed in Windows' installed
+apps with an uninstaller, and in the Start menu.
+
+Run the same command to update. The installer closes a running Tayson first,
+so its panes stop; when it opens again it offers to restore them, and each
+agent continues its session. `-SkipBuild` installs the installer built last
+time. The installer alone is
+`gui\src-tauri\target\release\bundle\nsis\Tayson_<version>_x64-setup.exe`.
+
+## Build and run without installing
 
 ```powershell
 cd gui\src-tauri
