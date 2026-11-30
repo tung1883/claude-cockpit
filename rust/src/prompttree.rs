@@ -1,7 +1,7 @@
 //! A session as a tree of prompts: what the user asked, where the
 //! conversation was taken back and continued another way, and for each prompt
 //! what the transcript records was changed and run. A session and the branches
-//! tayson made from it (see `branch`) are read as one tree: they share the ids of
+//! umbr made from it (see `branch`) are read as one tree: they share the ids of
 //! the messages they have in common.
 //!
 //! The "receipts" are only what was recorded. Edits made by shell commands or

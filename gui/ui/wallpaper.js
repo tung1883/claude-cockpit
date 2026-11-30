@@ -485,7 +485,7 @@ function setWallpaper(id) {
   wallpaperNow = WALLPAPERS.some(([key]) => key === id) ? id : 'aurora';
   document.body.dataset.wall = wallpaperNow;
   // The wallpaper decides the colours: the Việt Nam ones bring Tây Sơn's.
-  document.body.classList.toggle('tayson', WALLPAPERS.find(([key]) => key === wallpaperNow)[3] === 'vn');
+  document.body.classList.toggle('tay-son', WALLPAPERS.find(([key]) => key === wallpaperNow)[3] === 'vn');
   const app = document.getElementById('app');
   app.querySelector(':scope > .wallpaper')?.remove();
   if (wallpaperNow === 'aurora') return;

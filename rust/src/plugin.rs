@@ -1,4 +1,4 @@
-//! The Claude Code plugin tayson loads into the sessions it starts, embedded so
+//! The Claude Code plugin umbr loads into the sessions it starts, embedded so
 //! `cargo install` still gives one exe. Its source is in `rust/plugin/`
 //! (`/toc`); the `SessionStart` hook that reports a pane's session id (see
 //! `workspace.rs`) is added here, since it names this executable.
@@ -44,7 +44,7 @@ pub fn dir() -> Option<PathBuf> {
     if std::env::var_os("CPIT_NO_PLUGIN").is_some() {
         return None;
     }
-    // One folder per executable name, so tayson and tayson-dev don't overwrite
+    // One folder per executable name, so umbr and umbr-dev don't overwrite
     // each other's version.
     let exe = std::env::current_exe().ok()?;
     let dir = crate::paths::root().join("plugin").join(exe.file_stem()?);

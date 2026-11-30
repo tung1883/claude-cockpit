@@ -3811,53 +3811,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tayson"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "chrono-tz",
- "crossterm",
- "ctrlc",
- "dirs 5.0.1",
- "portable-pty",
- "proc-macro2",
- "quote",
- "regex",
- "serde",
- "serde_json",
- "sha1",
- "syn 2.0.119",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-python",
- "tree-sitter-zig",
- "uuid",
- "vt100",
- "wait-timeout",
- "which",
-]
-
-[[package]]
-name = "tayson-gui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "portable-pty",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tayson",
- "uuid",
- "vt100",
-]
-
-[[package]]
 name = "tendril"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4257,6 +4210,53 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "umbr"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "chrono-tz",
+ "crossterm",
+ "ctrlc",
+ "dirs 5.0.1",
+ "portable-pty",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "syn 2.0.119",
+ "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-python",
+ "tree-sitter-zig",
+ "uuid",
+ "vt100",
+ "wait-timeout",
+ "which",
+]
+
+[[package]]
+name = "umbr-gui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "umbr",
+ "uuid",
+ "vt100",
+]
 
 [[package]]
 name = "unicode-ident"

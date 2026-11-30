@@ -15,7 +15,7 @@ pub struct Profile {
     #[serde(default)]
     pub agent: Agent,
     /// An existing data folder the account uses in place of its own, such as
-    /// a Codex login already set up. tayson never deletes it.
+    /// a Codex login already set up. umbr never deletes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home: Option<String>,
 }
@@ -92,7 +92,7 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         .profiles
         .get(name)
         .cloned()
-        .ok_or_else(|| anyhow::anyhow!("Unknown profile '{name}'. Run: tayson add {name}"))
+        .ok_or_else(|| anyhow::anyhow!("Unknown profile '{name}'. Run: umbr add {name}"))
 }
 
 pub fn remove_profile(name: &str) -> Result<(String, std::path::PathBuf)> {
@@ -133,7 +133,7 @@ pub fn install_statusline(name: &str, quiet: bool, only_if_missing: bool) -> Res
     } else {
         serde_json::json!({})
     };
-    let exe = std::env::current_exe().unwrap_or_else(|_| "tayson".into());
+    let exe = std::env::current_exe().unwrap_or_else(|_| "umbr".into());
     settings["statusLine"] = serde_json::json!({
         "type": "command",
         "command": format!("\"{}\" statusline", exe.display()),

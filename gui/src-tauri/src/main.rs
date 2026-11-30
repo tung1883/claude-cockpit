@@ -6,7 +6,7 @@ mod editing;
 mod host;
 mod visual;
 
-use tayson::manage;
+use umbr::manage;
 
 use host::{Host, OpenSpec, PaneInfo, Shared, Tick, View};
 use std::path::PathBuf;
@@ -130,7 +130,7 @@ fn remove_account(name: String, typed: String, shared: State<'_, Shared>) -> Ans
     if let Some(place) = host.in_use(&name, None) {
         return Err(format!("that account has panes open in {place}; close them first"));
     }
-    text(tayson::profiles::remove_profile(&name).map(|_| ()))
+    text(umbr::profiles::remove_profile(&name).map(|_| ()))
 }
 
 #[tauri::command(async)]
@@ -140,13 +140,13 @@ fn account_folders() -> Answer<Vec<data::AccountFolder>> {
 
 #[tauri::command(async)]
 fn notify_mode() -> &'static str {
-    tayson::settings::notify_mode().label()
+    umbr::settings::notify_mode().label()
 }
 
 #[tauri::command(async)]
 fn set_notify_mode(on: bool) {
-    use tayson::settings::NotifyMode;
-    tayson::settings::set_notify_mode(if on { NotifyMode::Toast } else { NotifyMode::Off });
+    use umbr::settings::NotifyMode;
+    umbr::settings::set_notify_mode(if on { NotifyMode::Toast } else { NotifyMode::Off });
 }
 
 #[tauri::command(async)]
@@ -165,33 +165,33 @@ fn write_memory(account: String, dir: String, id: String, body: String, version:
 }
 
 #[tauri::command(async)]
-fn prompt_tree(account: String, id: String) -> Answer<tayson::prompttree::Tree> {
-    text(tayson::prompttree::of_session(&account, &id))
+fn prompt_tree(account: String, id: String) -> Answer<umbr::prompttree::Tree> {
+    text(umbr::prompttree::of_session(&account, &id))
 }
 
 #[tauri::command(async)]
 fn tree_stamp(account: String, id: String) -> Answer<String> {
-    text(tayson::branch::stamp(&account, &id))
+    text(umbr::branch::stamp(&account, &id))
 }
 
 #[tauri::command(async)]
-fn branch_session(account: String, id: String, node: String, cut: tayson::branch::Cut) -> Answer<tayson::branch::Branched> {
-    text(tayson::branch::branch(&account, &id, &node, cut))
+fn branch_session(account: String, id: String, node: String, cut: umbr::branch::Cut) -> Answer<umbr::branch::Branched> {
+    text(umbr::branch::branch(&account, &id, &node, cut))
 }
 
 #[tauri::command(async)]
-fn git_overview(dir: String) -> Answer<tayson::gitview::Overview> {
-    text(tayson::gitview::overview(std::path::Path::new(&dir)))
+fn git_overview(dir: String) -> Answer<umbr::gitview::Overview> {
+    text(umbr::gitview::overview(std::path::Path::new(&dir)))
 }
 
 #[tauri::command(async)]
-fn git_files(repo: String, id: String) -> Answer<Vec<tayson::gitview::FileChange>> {
-    text(tayson::gitview::files(std::path::Path::new(&repo), &id))
+fn git_files(repo: String, id: String) -> Answer<Vec<umbr::gitview::FileChange>> {
+    text(umbr::gitview::files(std::path::Path::new(&repo), &id))
 }
 
 #[tauri::command(async)]
 fn git_diff(repo: String, id: String, path: String) -> Answer<String> {
-    text(tayson::gitview::diff(std::path::Path::new(&repo), &id, &path))
+    text(umbr::gitview::diff(std::path::Path::new(&repo), &id, &path))
 }
 
 #[tauri::command(async)]
@@ -208,7 +208,7 @@ fn restore_plan(path: String, shared: State<'_, Shared>) -> Answer<data::Restore
 
 #[tauri::command(async)]
 fn discard_layout(path: String) {
-    tayson::workspace::discard(std::path::Path::new(&path));
+    umbr::workspace::discard(std::path::Path::new(&path));
 }
 
 #[tauri::command(async)]
@@ -269,11 +269,11 @@ fn start_folder(args: &[String]) -> PathBuf {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // Hooks and the statusline run whichever tayson program started the agent,
+    // Hooks and the statusline run whichever umbr program started the agent,
     // and that may be this one.
     match args.first().map(String::as_str) {
-        Some("session-track") => return tayson::workspace::track_from_stdin(),
-        Some("statusline") => return tayson::statusline::main(),
+        Some("session-track") => return umbr::workspace::track_from_stdin(),
+        Some("statusline") => return umbr::statusline::main(),
         _ => {}
     }
     let cwd = start_folder(&args);

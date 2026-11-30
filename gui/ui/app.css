@@ -17,11 +17,11 @@ body.night{
 html,body{height:100%;overflow:hidden}
 body{font:13px/1.4 var(--ui);color:#fff;background:#0e1630}
 /* The Tây Sơn colours, which the Việt Nam wallpapers bring: seal vermilion for the accent, dark lacquer for panels. */
-body.tayson{--violet:#C8372D; --violet2:#E8664F; --acc:200,55,45; --acc2:232,102,79; --lightwin:rgba(255,249,240,.93); background:#140B08}
-body.tayson.night{--lightwin:rgba(44,26,21,.94)}
-body.tayson .navy{background:rgba(40,21,17,.97)}
-body.tayson .pcard.now{background:#3A1E18}
-body.tayson .vz-mod.out{background:#4A2018}
+body.tay-son{--violet:#C8372D; --violet2:#E8664F; --acc:200,55,45; --acc2:232,102,79; --lightwin:rgba(255,249,240,.93); background:#140B08}
+body.tay-son.night{--lightwin:rgba(44,26,21,.94)}
+body.tay-son .navy{background:rgba(40,21,17,.97)}
+body.tay-son .pcard.now{background:#3A1E18}
+body.tay-son .vz-mod.out{background:#4A2018}
 #app{position:fixed;inset:0;background:var(--wall);z-index:0}
 /* A drawn wallpaper sits behind everything in the app. */
 .wallpaper{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}

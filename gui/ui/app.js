@@ -1,5 +1,5 @@
 'use strict';
-// The Tayson window. Session titles and messages come from transcripts, which
+// The Umbr window. Session titles and messages come from transcripts, which
 // can hold anything, and this page can start programs: all such text goes in as
 // text (see `h`), never as HTML.
 
@@ -594,7 +594,7 @@ async function addAccount() {
     existingRow.hidden = !kind.existing;
     existingRow.lastChild.textContent = `Use the login and sessions already in ${kind.existing}`;
     hint.textContent = !kind.installed ? `${kind.title} is not installed on this computer, so its panes cannot start yet.`
-      : existing.checked ? 'tayson reads that folder where it is. Removing the account never deletes it.'
+      : existing.checked ? 'umbr reads that folder where it is. Removing the account never deletes it.'
         : 'The account starts empty. Log in inside its first pane.';
   };
   existing.addEventListener('change', draw);
@@ -1067,7 +1067,7 @@ async function start() {
     if (!(await mayLeaveText()) || !(await mayLeaveEditor())) return;
     const running = [...state.panes.values()].filter((p) => !p.dead).length;
     if (running) {
-      const answer = await ask('Quit Tayson?', `${running} pane${running === 1 ? '' : 's'} will stop. The layout is saved, so you can restore ${running === 1 ? 'it' : 'them'} next time.`,
+      const answer = await ask('Quit Umbr?', `${running} pane${running === 1 ? '' : 's'} will stop. The layout is saved, so you can restore ${running === 1 ? 'it' : 'them'} next time.`,
         [{ label: 'Cancel', value: null }, { label: 'Quit', value: 'quit', primary: true }]);
       if (answer !== 'quit') return;
     }

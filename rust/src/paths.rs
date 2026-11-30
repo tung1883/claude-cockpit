@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-/// `~/.tayson`. Data from before the app was renamed stays where it is:
-/// while there is no `~/.tayson`, an existing `~/.claude-cockpit` (or the
-/// older `~/.claude-multi-cockpit`) is used instead.
-/// `CPIT_DATA_DIR` points tayson somewhere else, such as a throwaway folder.
+/// `~/.umbr`. Data from before the app was renamed stays where it is:
+/// while there is no `~/.umbr`, an existing `~/.tayson`, `~/.claude-cockpit`
+/// or `~/.claude-multi-cockpit` is used instead, the newest name first.
+/// `CPIT_DATA_DIR` points umbr somewhere else, such as a throwaway folder.
 pub fn root() -> PathBuf {
     if let Some(dir) = std::env::var_os("CPIT_DATA_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
@@ -13,11 +13,11 @@ pub fn root() -> PathBuf {
 }
 
 fn root_in(home: &std::path::Path) -> PathBuf {
-    let new = home.join(".tayson");
+    let new = home.join(".umbr");
     if new.exists() {
         return new;
     }
-    [".claude-cockpit", ".claude-multi-cockpit"].iter().map(|old| home.join(old)).find(|old| old.exists()).unwrap_or(new)
+    [".tayson", ".claude-cockpit", ".claude-multi-cockpit"].iter().map(|old| home.join(old)).find(|old| old.exists()).unwrap_or(new)
 }
 
 #[cfg(test)]
@@ -29,13 +29,15 @@ mod tests {
         let home = std::env::temp_dir().join(format!("tayson-root-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
-        assert_eq!(root_in(&home), home.join(".tayson"), "a fresh install");
+        assert_eq!(root_in(&home), home.join(".umbr"), "a fresh install");
         std::fs::create_dir(home.join(".claude-multi-cockpit")).unwrap();
         assert_eq!(root_in(&home), home.join(".claude-multi-cockpit"));
         std::fs::create_dir(home.join(".claude-cockpit")).unwrap();
         assert_eq!(root_in(&home), home.join(".claude-cockpit"));
         std::fs::create_dir(home.join(".tayson")).unwrap();
         assert_eq!(root_in(&home), home.join(".tayson"));
+        std::fs::create_dir(home.join(".umbr")).unwrap();
+        assert_eq!(root_in(&home), home.join(".umbr"));
         let _ = std::fs::remove_dir_all(&home);
     }
 }

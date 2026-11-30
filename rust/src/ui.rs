@@ -71,7 +71,7 @@ pub mod glyph {
 }
 
 pub fn banner() -> String {
-    format!("{} {}", color::orange_bold(glyph::spark()), color::bold("Tayson"))
+    format!("{} {}", color::orange_bold(glyph::spark()), color::bold("Umbr"))
 }
 
 /// Terminal width in columns, uncapped (falls back to 80 if it can't be read).
@@ -252,7 +252,7 @@ impl Terminal {
         if enabled() {
             terminal::enable_raw_mode()?;
             write_raw("\x1b[?1049h\x1b[H");
-            set_title("Tayson");
+            set_title("Umbr");
         }
         Ok(Terminal { in_alt: enabled() })
     }
@@ -288,7 +288,7 @@ impl Drop for SuspendGuard {
         if self.was_in_alt {
             let _ = terminal::enable_raw_mode();
             write_raw("\x1b[?1049h\x1b[H");
-            set_title("Tayson");
+            set_title("Umbr");
         }
     }
 }

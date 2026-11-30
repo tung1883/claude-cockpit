@@ -1,4 +1,4 @@
-//! The coding agents tayson can run, and what differs between them: where an
+//! The coding agents umbr can run, and what differs between them: where an
 //! account keeps its data, how a session is resumed, and which features work.
 
 use serde::{Deserialize, Serialize};
@@ -52,7 +52,7 @@ impl Agent {
         self == Agent::Claude
     }
 
-    /// Whether tayson can read how much of the usage limit is spent.
+    /// Whether umbr can read how much of the usage limit is spent.
     pub fn reports_usage(self) -> bool {
         self != Agent::Pi
     }
@@ -87,7 +87,7 @@ pub fn of(account: &str) -> Agent {
     crate::profiles::get_profile(account).map(|p| p.agent).unwrap_or_default()
 }
 
-/// Where the account's agent keeps its data: tayson's folder for the account,
+/// Where the account's agent keeps its data: umbr's folder for the account,
 /// unless the account points at an existing one.
 pub fn home(account: &str) -> PathBuf {
     crate::profiles::get_profile(account)
