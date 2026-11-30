@@ -931,12 +931,6 @@ function toggleNight() {
   stored.set('night', document.body.classList.toggle('night') ? '1' : '');
 }
 
-/** Shows the app in `lang` and keeps the choice for next time. */
-function chooseLanguage(lang) {
-  setLanguage(lang);
-  stored.set('lang', uiLanguage);
-}
-
 /** Puts up wallpaper `id` and keeps the choice for next time. */
 function chooseWallpaper(id) {
   setWallpaper(id);
@@ -1018,7 +1012,6 @@ async function offerRestore() {
 
 async function start() {
   if (stored.get('night')) document.body.classList.add('night');
-  setLanguage(stored.get('lang') || 'en');
   setWallpaper(stored.get('wallpaper') || 'aurora');
   if (stored.get('dockClosed')) document.body.classList.add('no-dock');
   watchMaximized().catch(() => {});
