@@ -5,6 +5,7 @@ npm-debug.log*
 # Local test/store data if the default location is overridden into the repo.
 .claude-cockpit/
 .tayson/
+.umbr/
 .claude-multi-cockpit/
 
 # ccpit

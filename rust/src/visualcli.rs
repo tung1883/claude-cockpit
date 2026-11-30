@@ -1,4 +1,4 @@
-//! `tayson map`, `tayson docs` and `tayson rules`: the repository views from the
+//! `umbr map`, `umbr docs` and `umbr rules`: the repository views from the
 //! terminal, for the folder it is run in. `check` forms exit with 1 when
 //! something needs attention, so they can guard a merge.
 
@@ -24,7 +24,7 @@ pub fn map(args: &[String]) -> Result<Attention> {
             println!("{}", serde_json::to_string_pretty(&map)?);
             return Ok(false);
         }
-        Some(other) => bail!("`tayson map` takes `--json`, not `{other}`"),
+        Some(other) => bail!("`umbr map` takes `--json`, not `{other}`"),
     }
     let references: usize = map.modules.iter().map(|m| m.uses.len()).sum();
     println!("{} modules, {references} references between them", map.modules.len());
@@ -44,7 +44,7 @@ pub fn docs(args: &[String]) -> Result<Attention> {
     let write = match args.first().map(String::as_str) {
         None | Some("check") => false,
         Some("write") => true,
-        Some(other) => bail!("`tayson docs` takes `check` or `write`, not `{other}`"),
+        Some(other) => bail!("`umbr docs` takes `check` or `write`, not `{other}`"),
     };
     let root = here()?;
     let pages = archdocs::plan(&root, &repomap::scan(&root)?)?;
@@ -143,7 +143,7 @@ pub fn rules(args: &[String]) -> Result<Attention> {
             Ok(report.rules.iter().any(|r| r.attention))
         }
         Some("run") => {
-            let Some(id) = args.get(1) else { bail!("`tayson rules run <id>`") };
+            let Some(id) = args.get(1) else { bail!("`umbr rules run <id>`") };
             let report = rules::report(&root)?;
             let Some(rule) = report.rules.iter().find(|r| &r.id == id) else { bail!("there is no rule `{id}`") };
             let Some(command) = &rule.test else { bail!("the rule `{id}` has no test") };
@@ -166,6 +166,6 @@ pub fn rules(args: &[String]) -> Result<Attention> {
             after.rules.iter().filter(|r| &r.id == id).for_each(|rule| print!("{}", describe(rule)));
             Ok(evidence.outcome != rules::Outcome::Passed || evidence.no_tests || evidence.changed_during)
         }
-        Some(other) => bail!("`tayson rules` takes `check` or `run <id>`, not `{other}`"),
+        Some(other) => bail!("`umbr rules` takes `check` or `run <id>`, not `{other}`"),
     }
 }

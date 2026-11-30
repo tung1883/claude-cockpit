@@ -1,5 +1,5 @@
 'use strict';
-// Changes to what tayson keeps: session actions, the memory editor and settings.
+// Changes to what umbr keeps: session actions, the memory editor and settings.
 // Anything that cannot be undone asks first.
 
 // ---------------------------------------------------------- session actions
@@ -215,7 +215,7 @@ async function showMemory() {
 async function removeAccount(entry) {
   const typed = await askText(`Remove ${entry.name}?`,
     entry.external
-      ? `tayson forgets this account. Its folder, ${entry.folder}, is not tayson's and is kept.`
+      ? `umbr forgets this account. Its folder, ${entry.folder}, is not umbr's and is kept.`
       : `Its login, sessions and settings in ${entry.folder} are deleted. This cannot be undone.\n\nType the account's name to confirm.`,
     '', 'Remove account', true);
   if (typed === null) return;
@@ -252,7 +252,7 @@ async function showSettings() {
   $('settings').replaceChildren(
     h('article', { class: 'w light' }, h('div', { class: 'wt' }, icon('i-gear'), h('b', {}, 'Settings')),
       h('div', { class: 'list' },
-        h('div', { class: 'ph' }, 'Shared with tayson'),
+        h('div', { class: 'ph' }, 'Shared with umbr'),
         toggle(notify, 'Desktop notifications', 'When an agent finishes, asks you something or hits its limit', async () => { await call('set_notify_mode', { on: !notify }); showSettings(); }),
         h('div', { class: 'ph' }, 'This app'),
         h('div', { class: 'setting' }, h('span', { class: 'grow' }, h('b', {}, 'Language')),

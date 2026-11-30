@@ -4,7 +4,7 @@
 //! terminal understands it with `ESC ] 7501 ; ? ST`. Claude Code only starts
 //! reporting once the query has been answered.
 //!
-//! What Claude Code 2.1.305 sends (captured through tayson's own scanner):
+//! What Claude Code 2.1.305 sends (captured through umbr's own scanner):
 //! - its own status as a record with no `id` (`idle`, `working` with a `msg`
 //!   such as "Printing current date", `done`);
 //! - a question to the user as `blocked:kind=question:msg=<base64 question>`;

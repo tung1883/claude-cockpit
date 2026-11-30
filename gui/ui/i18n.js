@@ -10,7 +10,7 @@ const LANGUAGES = [['en', 'English'], ['vi', 'Tiếng Việt']];
 
 const VI = {
   // The frame: top bar, sidebar, dock.
-  'Tayson': 'Tayson',
+  'Umbr': 'Umbr',
   'Accounts': 'Tài khoản', 'Account': 'Tài khoản', 'Add account': 'Thêm tài khoản', 'Library': 'Thư viện',
   'Workspace': 'Không gian làm việc', 'Sessions': 'Phiên', 'Session': 'Phiên', 'Branches': 'Nhánh', 'Prompt tree': 'Cây prompt',
   'Map': 'Bản đồ', 'Docs': 'Tài liệu', 'Rules': 'Quy tắc', 'Processes': 'Quy trình', 'Memory & notes': 'Bộ nhớ & ghi chú',
@@ -22,14 +22,14 @@ const VI = {
   'Processes: state and sequence diagrams': 'Quy trình: sơ đồ trạng thái và trình tự', 'Actions': 'Thao tác',
   'Minimize': 'Thu nhỏ', 'Maximize': 'Phóng to cửa sổ',
   'Next wallpaper': 'Hình nền tiếp theo', 'Night mode: darker panels': 'Chế độ đêm: bảng tối hơn',
-  'Hand off the current pane': 'Chuyển giao khung hiện tại', 'Quit': 'Thoát', 'Quit Tayson?': 'Thoát Tayson?',
+  'Hand off the current pane': 'Chuyển giao khung hiện tại', 'Quit': 'Thoát', 'Quit Umbr?': 'Thoát Umbr?',
 
   // Accounts and usage.
   'no usage reading yet': 'chưa có số liệu sử dụng', 'usage not available': 'không có số liệu sử dụng', 'usage unknown': 'chưa rõ mức dùng',
   'Add your first account': 'Thêm tài khoản đầu tiên', 'Each account is a separate login for Claude Code, Codex or Pi.': 'Mỗi tài khoản là một lần đăng nhập riêng cho Claude Code, Codex hoặc Pi.',
   'Name': 'Tên', 'Agent': 'Tác tử', 'work, personal…': 'công việc, cá nhân…',
   'The account starts empty. Log in inside its first pane.': 'Tài khoản mới chưa có gì. Hãy đăng nhập trong khung đầu tiên của nó.',
-  'tayson reads that folder where it is. Removing the account never deletes it.': 'Tayson đọc thư mục đó tại chỗ. Xoá tài khoản không bao giờ xoá thư mục.',
+  'umbr reads that folder where it is. Removing the account never deletes it.': 'Umbr đọc thư mục đó tại chỗ. Xoá tài khoản không bao giờ xoá thư mục.',
   'Handing off needs a second Claude Code account': 'Cần thêm một tài khoản Claude Code thứ hai để chuyển giao',
 
   // Workspace and panes.
@@ -64,7 +64,7 @@ const VI = {
   'A new title for this session. Leave it empty for the automatic one.': 'Tiêu đề mới cho phiên này. Để trống để dùng tiêu đề tự động.',
 
   // Settings.
-  'Shared with tayson': 'Dùng chung với tayson', 'This app': 'Ứng dụng này', 'Language': 'Ngôn ngữ',
+  'Shared with umbr': 'Dùng chung với umbr', 'This app': 'Ứng dụng này', 'Language': 'Ngôn ngữ',
   'Desktop notifications': 'Thông báo trên màn hình', 'When an agent finishes, asks you something or hits its limit': 'Khi một tác tử làm xong, hỏi bạn hoặc hết hạn mức',
   'Night mode': 'Chế độ đêm', 'Darker panels, and a darker Aurora': 'Bảng tối hơn, và Aurora tối hơn', 'Wallpaper': 'Hình nền',
   'Việt Nam': 'Việt Nam', 'The bar of buttons along the bottom': 'Thanh nút dọc cạnh dưới', 'Started in': 'Khởi động trong',
@@ -299,7 +299,7 @@ const VI_PATTERNS = [
     .replace(/at limit, resets in (\d+)([smhd])/, (__, n, u) => `hết hạn mức, đặt lại sau ${n} ${{ s: 'giây', m: 'phút', h: 'giờ', d: 'ngày' }[u]}`)
     .replace('at limit', 'hết hạn mức').replace(/reading (\d+)([hd]) old/, (__, n, u) => `số liệu cũ ${n} ${u === 'h' ? 'giờ' : 'ngày'}`)],
   [/^(\d+)% used$/, 'đã dùng $1%'], [/^(.+) · (\d+)% used$/, '$1 · đã dùng $2%'],
-  [/^tayson forgets this account\. Its folder, (.+), is not tayson's and is kept\.$/, 'Tayson quên tài khoản này. Thư mục của nó, $1, không thuộc Tayson nên được giữ lại.'],
+  [/^umbr forgets this account\. Its folder, (.+), is not umbr's and is kept\.$/, 'Umbr quên tài khoản này. Thư mục của nó, $1, không thuộc Umbr nên được giữ lại.'],
   [/^Its login, sessions and settings in (.+) are deleted\. This cannot be undone\.\n\nType the account's name to confirm\.$/s, 'Đăng nhập, phiên và cài đặt trong $1 sẽ bị xoá. Không thể hoàn tác.\n\nGõ tên tài khoản để xác nhận.'],
   [/^“(.+)” and its saved data are removed from (.+)\. This cannot be undone\.$/, '“$1” và dữ liệu đã lưu của nó sẽ bị xoá khỏi $2. Không thể hoàn tác.'],
   [/^\((\d+) thinking blocks? left out\)$/, '($1 khối suy nghĩ được bỏ qua)'],
@@ -362,11 +362,11 @@ const VI_SENTENCES = [
   [/Below, each step shows what it changed; the last one shows the state that breaks it\./g, 'Bên dưới, mỗi bước cho thấy nó đã đổi gì; bước cuối cho thấy trạng thái phá vỡ nó.'],
   [/(\S+) is not in this checkout, or cannot be read\./g, '$1 không có trong bản checkout này, hoặc không đọc được.'],
   [/Checking a model needs (.+?) on this computer, which could not be found\. Install (.+?), then try again\./g, 'Kiểm tra mô hình cần $1 trên máy này, nhưng không tìm thấy. Hãy cài $2 rồi thử lại.'],
-  [/Checking uses Quint (\S+), downloaded from npm into Tayson's own data folder \(about 40 MB\), not into this repository\. Its install scripts are not run\./g, 'Việc kiểm tra dùng Quint $1, tải từ npm vào thư mục dữ liệu riêng của Tayson (khoảng 40 MB), không vào kho này. Các script cài đặt của nó không được chạy.'],
+  [/Checking uses Quint (\S+), downloaded from npm into Umbr's own data folder \(about 40 MB\), not into this repository\. Its install scripts are not run\./g, 'Việc kiểm tra dùng Quint $1, tải từ npm vào thư mục dữ liệu riêng của Umbr (khoảng 40 MB), không vào kho này. Các script cài đặt của nó không được chạy.'],
   [/The first check then downloads Quint's model checker \(about 190 MB\) from GitHub into \.quint in your home folder\./g, 'Lần kiểm tra đầu tiên sẽ tải bộ kiểm tra mô hình của Quint (khoảng 190 MB) từ GitHub vào .quint trong thư mục nhà của bạn.'],
   [/Nothing here uses AI\./g, 'Không phần nào ở đây dùng AI.'],
   [/Copy this request and paste it to an agent in a pane working in (.+?)\. Nothing is sent from here; sending it uses that account’s tokens\. What comes back is a draft until you check it\./g, 'Sao chép yêu cầu này và dán cho một tác tử trong khung đang làm việc ở $1. Không có gì được gửi từ đây; việc gửi sẽ dùng token của tài khoản đó. Kết quả trả về là bản nháp cho đến khi bạn kiểm tra.'],
-  [/This records that you checked the diagrams against the code and they are right\. Tayson cannot check that for you\. It writes a line to (.+?) and will ask you to look again when the diagrams or the linked code change\./g, 'Thao tác này ghi nhận rằng bạn đã đối chiếu sơ đồ với mã và chúng đúng. Tayson không thể kiểm tra điều đó thay bạn. Nó ghi một dòng vào $1 và sẽ nhắc bạn xem lại khi sơ đồ hoặc mã liên kết thay đổi.'],
+  [/This records that you checked the diagrams against the code and they are right\. Umbr cannot check that for you\. It writes a line to (.+?) and will ask you to look again when the diagrams or the linked code change\./g, 'Thao tác này ghi nhận rằng bạn đã đối chiếu sơ đồ với mã và chúng đúng. Umbr không thể kiểm tra điều đó thay bạn. Nó ghi một dòng vào $1 và sẽ nhắc bạn xem lại khi sơ đồ hoặc mã liên kết thay đổi.'],
   [/(\d+) steps? name no code, so nothing will flag them later\./g, '$1 bước không gắn mã nào, nên sau này sẽ không có gì báo.'],
   [/A dot for each checkout that changed the module since leaving (.+?), committed or not\. Red ring: more than one\./g, 'Mỗi chấm là một bản checkout đã đổi module này kể từ khi tách khỏi $1, đã commit hay chưa. Vòng đỏ: nhiều hơn một.'],
   [/^Left out:/g, 'Bị bỏ qua:'],

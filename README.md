@@ -1,11 +1,9 @@
-# Tayson
+# Umbr
 
-Tây Sơn: a small, local companion for Claude Code, Codex and Pi, named after
-the Tây Sơn dynasty. Its logo is a seal of 西山 (Tây Sơn) in nine-fold seal
-script, folded after the Tây Sơn court's seal 朝堂之印, with the characters'
-structure from the Nguyễn seal 山西興化宣光總督關防 (both public domain, on
-Wikimedia Commons). The app icon is a plainer version that stays clear when
-small; the sources are in `gui/src-tauri/icons/source/`.
+A small, local companion for Claude Code, Codex and Pi. The name is from the
+umbra, the darkest part of the moon's shadow, where a total eclipse happens; the
+logo is the eclipse's "diamond ring", the dark moon with one last bead of light.
+The sources are in `gui/src-tauri/icons/source/`.
 
 - `CLAUDE_CONFIG_DIR` account isolation from `claude-multi`;
 - explicit transcript handoff between profiles;
@@ -19,19 +17,20 @@ Requirements: Rust and Claude Code already installed.
 The desktop app installs separately: see [gui/README.md](gui/README.md).
 
 ```powershell
-cargo install --path rust --bin tayson --bin tson
-tayson add personal
-tayson add work
+cargo install --path rust --bin umbr --bin ub
+umbr add personal
+umbr add work
 ```
 
 After profiles are created, the command is simply:
 
 ```powershell
-tayson   # or the short name: tson
+umbr   # or the short name: ub
 ```
 
-Tayson keeps its data in `~/.tayson`. A copy installed before the rename keeps
-using `~/.claude-cockpit` where it is, for as long as there is no `~/.tayson`.
+Umbr keeps its data in `~/.umbr`. A copy installed under an earlier name keeps
+using its folder (`~/.tayson` or `~/.claude-cockpit`) where it is, for as long
+as there is no `~/.umbr`.
 
 It opens a colored account picker and launches Claude with the selected isolated
 profile. The picker is a loop: when you exit Claude (`/exit`, or Ctrl+C twice)
@@ -56,8 +55,8 @@ config instead of logging in again — this keeps its sessions, plugins, skills,
 and settings:
 
 ```powershell
-tson import main            # copies ~/.claude + ~/.claude.json into profile "main"
-tson import main <dir>      # or copy from a specific config dir
+ub import main            # copies ~/.claude + ~/.claude.json into profile "main"
+ub import main <dir>      # or copy from a specific config dir
 ```
 
 Close any running Claude Code before importing so the copy is consistent.
@@ -65,7 +64,7 @@ Close any running Claude Code before importing so the copy is consistent.
 Delete a profile from the command line with an explicit confirmation flag:
 
 ```powershell
-tson delete main --yes
+ub delete main --yes
 ```
 
 ### Sharing plugins, skills, and MCP servers between profiles
@@ -74,8 +73,8 @@ Profiles are isolated, but you can copy this state from one into another with
 `sync` (menu key `s`, or the command):
 
 ```powershell
-tson sync main work            # copy plugins + skills + MCP servers
-tson sync main work plugins    # just one of: plugins | skills | mcp | all
+ub sync main work            # copy plugins + skills + MCP servers
+ub sync main work plugins    # just one of: plugins | skills | mcp | all
 ```
 
 In the menu, `s` on a profile opens the sync flow: pick the target account, then
@@ -102,46 +101,46 @@ that repo.
 Non-interactive dashboard and operational views are also available:
 
 ```powershell
-tayson dashboard
-tayson sessions work
-tayson open work
-tayson sessions --all
+umbr dashboard
+umbr sessions work
+umbr open work
+umbr sessions --all
 ```
 
 Adding an account creates its isolated profile; authenticate it with `/login` when Claude opens.
 
-Use `handoff` (or `h` on the main screen) to continue a transcript under another account. Tayson also does this on its own: the statusline hook caches the last quota reading it saw for a profile, and after Claude exits with that profile at its 5h/7d cap, the cockpit copies the just-run session to whichever other profile has the most headroom and offers to resume it there. With plain Claude, stdio is inherited straight through to the terminal, so this happens right after that process exits. tayson's panes check while Claude runs (see Auto-handoff).
+Use `handoff` (or `h` on the main screen) to continue a transcript under another account. Umbr also does this on its own: the statusline hook caches the last quota reading it saw for a profile, and after Claude exits with that profile at its 5h/7d cap, the cockpit copies the just-run session to whichever other profile has the most headroom and offers to resume it there. With plain Claude, stdio is inherited straight through to the terminal, so this happens right after that process exits. umbr's panes check while Claude runs (see Auto-handoff).
 
 Each profile has its own credentials, sessions, plugins, and settings under:
 
 ```text
-%USERPROFILE%\.tayson\profiles\<name>
+%USERPROFILE%\.umbr\profiles\<name>
 ```
 
 Authenticate each one independently:
 
 ```powershell
-tayson login personal
+umbr login personal
 # inside Claude: /login
 
-tayson login work
+umbr login work
 # inside Claude: /login
 ```
 
 Run them in separate terminals:
 
 ```powershell
-tayson run personal
-tayson run work
+umbr run personal
+umbr run work
 ```
 
-Every profile gets tayson's statusline automatically — `add` and `import`
+Every profile gets umbr's statusline automatically — `add` and `import`
 both wire it into that profile's `settings.json` (on import, only if the
 imported config doesn't already have a `statusLine` of its own). To (re)install
 it by hand, e.g. after editing settings.json directly:
 
 ```powershell
-tayson install-statusline work
+umbr install-statusline work
 ```
 
 This backs up an existing `settings.json`, adds Claude Code's `statusLine` command, and uses the profile-specific status renderer. Restart Claude Code after installing it.
@@ -151,8 +150,8 @@ This backs up an existing `settings.json`, adds Claude Code's `statusLine` comma
 Profiles intentionally do not share sessions. To continue a session under another account:
 
 ```powershell
-tayson handoff <session-id> personal work
-tayson run work --resume <session-id>
+umbr handoff <session-id> personal work
+umbr run work --resume <session-id>
 ```
 
 Or from inside the cockpit: press `h` on a profile, pick the session, then pick the target profile — it offers to launch the resumed session right there.
@@ -163,9 +162,9 @@ The handoff copies the session locally: the transcript (without thinking blocks,
 
 The cockpit's statusline hook writes `.cockpit-quota.json` into each profile's config dir on every render, recording the last-seen 5h/7d usage percentages (it can only see this while Claude is running and calling the statusline command — it has no visibility into a running Claude process otherwise). When you exit Claude and that cache says the profile you were just in hit ≥95% on either window, the cockpit picks whichever other profile has the lowest cached usage, copies the session you were just running to it, and asks whether to resume it there immediately. A window whose reset time has passed no longer counts.
 
-That is how plain Claude works. In tayson's panes the cache is checked every few seconds instead: a pane whose account hits the limit is marked `limit` and announced once. `Ctrl+\` then `o` hands the focused pane's session to another account and resumes it in the same place; it works on any Claude pane, at any time. It refuses if the target account already has a copy of that session.
+That is how plain Claude works. In umbr's panes the cache is checked every few seconds instead: a pane whose account hits the limit is marked `limit` and announced once. `Ctrl+\` then `o` hands the focused pane's session to another account and resumes it in the same place; it works on any Claude pane, at any time. It refuses if the target account already has a copy of that session.
 
-## Transcript editor (tayson)
+## Transcript editor (umbr)
 
 Open a session from the sessions browser to edit it block by block.
 
@@ -175,9 +174,9 @@ Open a session from the sessions browser to edit it block by block.
   the number of tool calls and edited files, plus compactions, notices and pinned
   parts. `Enter` jumps there.
 
-## Table of contents in a live session (tayson)
+## Table of contents in a live session (umbr)
 
-Sessions started by tayson load a small Claude Code plugin. Type `/toc` for a pane
+Sessions started by umbr load a small Claude Code plugin. Type `/toc` for a pane
 listing your prompts, slash commands and `!` commands, each with its tool and
 edited-file counts, and a preview of the selected one.
 
@@ -199,20 +198,20 @@ edited-file counts, and a preview of the selected one.
 ## Agents and the desktop app
 
 An account is for Claude Code, Codex or Pi:
-`tayson add <name> --agent codex [--home <existing folder>]`. Handoff and
+`umbr add <name> --agent codex [--home <existing folder>]`. Handoff and
 transcript editing are Claude Code only. The desktop app, and what each agent
 supports, are described in [gui/README.md](gui/README.md).
 
-## Map, docs and rules (tayson)
+## Map, docs and rules (umbr)
 
 Run these inside a git repository. None of them uses AI.
 
 ```
-tayson map                 modules, areas and dependency loops
-tayson docs check          are the pages in docs/architecture current? exit 1 if not
-tayson docs write          write or update them
-tayson rules check         what needs a look: exit 1 if anything does
-tayson rules run <id>      run a rule's test
+umbr map                 modules, areas and dependency loops
+umbr docs check          are the pages in docs/architecture current? exit 1 if not
+umbr docs write          write or update them
+umbr rules check         what needs a look: exit 1 if anything does
+umbr rules run <id>      run a rule's test
 ```
 
 - **Map.** Each Rust, Python, Java, Go, C, C++, Zig or JavaScript/TypeScript
@@ -247,11 +246,11 @@ checking --> refused : target already has it
 In the desktop app's Processes screen, states, steps and participants can be
 added, renamed, linked to code and deleted, which edits the page's Mermaid.
 Dragging a participant changes their order in the page. Dragging a state
-changes only where tayson draws it, kept in `.cockpit/layout.json`; GitHub lays
+changes only where umbr draws it, kept in `.cockpit/layout.json`; GitHub lays
 diagrams out its own way.
 
 A page is a draft until a person marks it reviewed, which only the desktop
-app's Processes screen does. `tayson docs check` then reports it when the linked
+app's Processes screen does. `umbr docs check` then reports it when the linked
 code or the diagram changes, and when a link leads nowhere. Nothing checks that
 a diagram is right, and steps without a link are not watched.
 
@@ -265,7 +264,7 @@ itself, in a comment GitHub does not show:
 The Processes screen's Model tab then has **Check model**, which tries every
 reachable state of the model for one where the invariant is false, and shows
 the steps to it if there is one. It needs Node and Java 17 or newer; the first
-check asks before installing Quint into tayson's data folder, and Quint then
+check asks before installing Quint into umbr's data folder, and Quint then
 downloads its model checker into `~/.quint`. A result says which version of the
 model it is about. A model describes the code: that it holds says nothing about
 code it leaves out. See `docs/models/README.md`.
@@ -275,11 +274,11 @@ code it leaves out. See `docs/models/README.md`.
 They can run side by side. Each writes down which panes it is running, and
 neither opens a session the other has open, edits or deletes it, or removes
 a worktree a pane of the other works in; it says where the session is open
-instead. A session started outside panes (tayson with session wrapping off) is
+instead. A session started outside panes (umbr with session wrapping off) is
 not written down, and versions before this one do not write down which panes
 are running: all their panes count as running.
 
-## Panes: opening (tayson)
+## Panes: opening (umbr)
 
 With session wrapping on, everything that opens Claude (an account, resume, hand-off) opens a pane, beside the running ones if there are any.
 
@@ -293,7 +292,7 @@ With session wrapping on, everything that opens Claude (an account, resume, hand
 - `Ctrl+B` (or `Ctrl+\` then `d`) goes to the full main screen and leaves the
   panes running.
 
-## Panes: typing, mouse and folders (tayson)
+## Panes: typing, mouse and folders (umbr)
 
 - Pasting several lines into a pane arrives as one paste, not one submit per
   line.
@@ -308,9 +307,9 @@ With session wrapping on, everything that opens Claude (an account, resume, hand
   enter the grid: there the arrows move, `Enter` opens and `Esc` returns to
   typing.
 
-## Restoring panes (tayson)
+## Restoring panes (umbr)
 
-tayson saves which panes are open: account, folder, worktree, layout and the
+umbr saves which panes are open: account, folder, worktree, layout and the
 Claude session each is in (following `/clear` and `/resume`). At the next start
 it asks whether to restore them; `o` on the home screen lists saved layouts
 (`d` discards one).
@@ -319,7 +318,7 @@ it asks whether to restore them; `o` on the home screen lists saved layouts
   close (`F8`) or that exits normally (`/exit`) is dropped; one that fails stays.
 - A pane whose folder, worktree or account is gone is skipped, with the reason.
 - Only panes are saved, not sessions opened with session wrapping turned off.
-- Following `/clear` and `/resume` uses a hook in tayson's plugin, so it is off
+- Following `/clear` and `/resume` uses a hook in umbr's plugin, so it is off
   with `CPIT_NO_PLUGIN=1`.
 
 ## Statusline
@@ -360,19 +359,19 @@ Set it before starting Claude so the statusline process inherits the theme. Set 
 
 ## Project notes: TODO.md / PLAN.md
 
-Every project you launch Claude into through `tson` (any of `run`/`login`/`tson <profile>`/picking an account from the menu) automatically gets:
+Every project you launch Claude into through `ub` (any of `run`/`login`/`ub <profile>`/picking an account from the menu) automatically gets:
 
-- a `TODO.md` and `PLAN.md` at the project root (the git top-level if it's a repo, else the directory you ran `tson` from) — created once, from an empty skeleton, and never overwritten if they already exist;
+- a `TODO.md` and `PLAN.md` at the project root (the git top-level if it's a repo, else the directory you ran `ub` from) — created once, from an empty skeleton, and never overwritten if they already exist;
 - a `.gitignore` entry for both, added inside a `# ccpit` marker block so re-running never duplicates it. This happens whether or not the directory is a git repo. If either file was already tracked by git, cockpit prints a note to `git rm --cached` it yourself rather than doing that automatically;
 - live, two-way sync with one global master `TODO.md`/`PLAN.md` for as long as that Claude session runs: edit the project's file and it's mirrored into that project's section of the master file; edit the project's section in the master file and it flows back down. Each project gets one section in the master file, keyed by its path (`<!-- ccpit:path=... -->`) so renaming a project's directory doesn't lose the link as long as the path itself is unchanged, and two projects with the same folder name never collide.
 
 Conflict rule is last-write-wins: whichever side changed more recently (tracked by content hash, falling back to file mtime when neither side has prior sync history) overwrites the other. A reconciliation pass also runs once at the start and end of every session, to catch edits made while nothing was watching.
 
-Master files default to `~/.tayson/TODO.md` and `.../PLAN.md`; point them elsewhere with `CLAUDE_COCKPIT_NOTES_DIR`. Turn the whole feature off with `CLAUDE_COCKPIT_NOTES=0`.
+Master files default to `~/.umbr/TODO.md` and `.../PLAN.md`; point them elsewhere with `CLAUDE_COCKPIT_NOTES_DIR`. Turn the whole feature off with `CLAUDE_COCKPIT_NOTES=0`.
 
-If notes syncing ever seems to hang, set `CLAUDE_COCKPIT_NOTES_DEBUG=1` before reproducing it — every step (git calls, file ensure, reconcile, watch setup/teardown) gets a timestamped line in `~/.tayson/notes-debug.log`. The last line before it hangs is the call that never returned.
+If notes syncing ever seems to hang, set `CLAUDE_COCKPIT_NOTES_DEBUG=1` before reproducing it — every step (git calls, file ensure, reconcile, watch setup/teardown) gets a timestamped line in `~/.umbr/notes-debug.log`. The last line before it hangs is the call that never returned.
 
-**View/edit from the main screen**: press `n`, pick a file, and `Enter` opens it in tayson's own small built-in text editor right there in the terminal — no notepad, no external process. Arrow keys to move, type to insert, `Backspace`/`Delete`, `Ctrl+S` to save without leaving, `Esc` to save and exit, `Ctrl+C` to bail without saving. Press `e` instead of `Enter` if you'd rather open it in `$VISUAL`/`$EDITOR` (falls back to `notepad`/`nano`). Either way, closing it triggers an immediate two-way sync before you're back at the menu. Sync from the command line without opening anything: `tson notes [dir]`.
+**View/edit from the main screen**: press `n`, pick a file, and `Enter` opens it in umbr's own small built-in text editor right there in the terminal — no notepad, no external process. Arrow keys to move, type to insert, `Backspace`/`Delete`, `Ctrl+S` to save without leaving, `Esc` to save and exit, `Ctrl+C` to bail without saving. Press `e` instead of `Enter` if you'd rather open it in `$VISUAL`/`$EDITOR` (falls back to `notepad`/`nano`). Either way, closing it triggers an immediate two-way sync before you're back at the menu. Sync from the command line without opening anything: `ub notes [dir]`.
 
 ```powershell
 $env:CLAUDE_COCKPIT_NOTES_DIR = 'C:\Users\you\notes'

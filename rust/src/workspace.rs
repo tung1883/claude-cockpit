@@ -1,16 +1,16 @@
-//! Saved pane layouts: what was open, so it can be reopened after tayson quits,
+//! Saved pane layouts: what was open, so it can be reopened after umbr quits,
 //! crashes or the machine restarts.
 //!
 //! Each running split owns one `<id>.json` under `workspaces/` and holds a lock
 //! on `<id>.lock` beside it. A layout whose lock is free belongs to no running
-//! tayson and can be restored; so several windows never overwrite each other.
+//! umbr and can be restored; so several windows never overwrite each other.
 //!
 //! A running window also writes down which panes are running in it, so the
 //! terminal app and the desktop app, used at once, do not open one session
 //! twice, change it under the other, or remove a worktree a pane works in.
 //!
 //! Which session a Claude pane is in changes with `/clear` and `/resume`, so a
-//! `SessionStart` hook (`tayson session-track`, see `plugin.rs`) writes it to the
+//! `SessionStart` hook (`umbr session-track`, see `plugin.rs`) writes it to the
 //! pane's track file.
 
 use crate::sidebar::{Mode, WorktreeInfo};
@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime};
 pub const TRACK_ENV: &str = "CPIT_TRACK_FILE";
 /// Restorable layouts kept; older ones are deleted.
 const KEEP: usize = 5;
-/// Age at which a track file is taken to be left over from a killed tayson. A
+/// Age at which a track file is taken to be left over from a killed umbr. A
 /// pane removes its own when it closes.
 const TRACK_MAX_AGE: Duration = Duration::from_secs(60 * 24 * 3600);
 
@@ -45,7 +45,7 @@ pub struct Workspace {
     pub cwd: PathBuf,
     pub focus: usize,
     pub panes: Vec<SavedPane>,
-    /// Which app wrote it: "terminal" or "desktop". Older tayson wrote nothing.
+    /// Which app wrote it: "terminal" or "desktop". Older umbr wrote nothing.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub app: String,
     /// The panes whose program is running now (not those kept after ending).
@@ -106,7 +106,7 @@ pub fn read_track(path: &Path) -> Option<String> {
     hook_session_id(&std::fs::read_to_string(path).ok()?)
 }
 
-/// `tayson session-track`: the `SessionStart` hook. It must print nothing (its
+/// `umbr session-track`: the `SessionStart` hook. It must print nothing (its
 /// output would be added to the model's context) and never fail.
 pub fn track_from_stdin() {
     let Some(path) = std::env::var_os(TRACK_ENV) else { return };
@@ -188,7 +188,7 @@ impl Drop for Store {
 /// This window's own layout, to tell its panes from another window's.
 static OWN: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
-/// The layouts of the tayson windows running now: those whose lock is taken.
+/// The layouts of the umbr windows running now: those whose lock is taken.
 fn live_in(dir: &Path) -> Vec<(PathBuf, Workspace)> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     entries
@@ -200,7 +200,7 @@ fn live_in(dir: &Path) -> Vec<(PathBuf, Workspace)> {
         .collect()
 }
 
-/// What a layout says is running. Older tayson wrote no such list: all its panes
+/// What a layout says is running. Older umbr wrote no such list: all its panes
 /// are taken to be running, which may refuse more than needed, never less.
 fn running_of(ws: &Workspace) -> Vec<Running> {
     if !ws.app.is_empty() {
@@ -216,8 +216,8 @@ fn place(ws: &Workspace, own: bool) -> String {
     match (own, ws.app.as_str()) {
         (true, _) => "a pane here".to_string(),
         (_, "desktop") => "the desktop app".to_string(),
-        (_, "terminal") => "the terminal app (tayson)".to_string(),
-        _ => "another tayson window".to_string(),
+        (_, "terminal") => "the terminal app (umbr)".to_string(),
+        _ => "another umbr window".to_string(),
     }
 }
 
@@ -239,7 +239,7 @@ fn first_place(dir: &Path, include_own: bool, wanted: impl Fn(&Running) -> bool)
     })
 }
 
-/// Where a session is running in a tayson window: `id` of `profile` (any
+/// Where a session is running in a umbr window: `id` of `profile` (any
 /// account's copy when None), or with no `id`, any agent of `profile`. This
 /// window's own panes count only with `include_own`. Says where, as words.
 pub fn running_in(dir: &Path, profile: Option<&str>, id: Option<&str>, include_own: bool) -> Option<String> {
@@ -259,7 +259,7 @@ pub fn folder_used(folder: &Path, include_own: bool) -> Option<String> {
     folder_in(&dir(), folder, include_own)
 }
 
-/// A layout no running tayson owns.
+/// A layout no running umbr owns.
 pub struct Saved {
     pub path: PathBuf,
     pub modified: SystemTime,
@@ -492,8 +492,8 @@ mod tests {
         assert_eq!(running_in(&d, None, Some("s1"), false).as_deref(), Some("the desktop app"), "any account's copy");
         assert_eq!(running_in(&d, Some("work"), Some("s1"), false), None, "another account's session of that id");
         assert_eq!(running_in(&d, Some("main"), Some("ended"), false), None, "kept after ending is not running");
-        assert_eq!(running_in(&d, Some("work"), Some("s2"), false).as_deref(), Some("another tayson window"));
-        assert_eq!(running_in(&d, Some("work"), None, false).as_deref(), Some("another tayson window"), "the account is in use");
+        assert_eq!(running_in(&d, Some("work"), Some("s2"), false).as_deref(), Some("another umbr window"));
+        assert_eq!(running_in(&d, Some("work"), None, false).as_deref(), Some("another umbr window"), "the account is in use");
         assert_eq!(running_in(&d, Some("main"), Some("s3"), false), None, "nothing runs that layout");
         assert_eq!(folder_in(&d, Path::new("/wt/feature"), false).as_deref(), Some("the desktop app"));
         assert_eq!(folder_in(&d, Path::new("/WT/"), false).as_deref(), if cfg!(windows) { Some("the desktop app") } else { None });

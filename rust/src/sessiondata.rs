@@ -6,7 +6,7 @@
 //!   which the transcript names by full path
 //! - `file-history/<id>/`: what code rewind restores files from
 //! - `tasks/<id>/`: the task list
-//! - `projects/<project>/<id>.system-prompt.md`: tayson's prompt for the session
+//! - `projects/<project>/<id>.system-prompt.md`: umbr's prompt for the session
 //!
 //! A copy with these does not lean on the original, which can be deleted. A
 //! copy that fails, or whose next step fails, is taken back: what it made goes,

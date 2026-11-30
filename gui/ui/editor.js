@@ -1,7 +1,7 @@
 'use strict';
 // The transcript editor, one row per block of a Claude Code session, and the
 // dialog that copies plugins, skills and MCP servers between accounts. The
-// editing rules are tayson's own, in the backend. Changes stay in memory until
+// editing rules are umbr's own, in the backend. Changes stay in memory until
 // Save. Everything shown comes from a transcript: shown as text.
 
 const editing = {

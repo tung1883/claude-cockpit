@@ -2,7 +2,7 @@
 //! own branch, shared history) so panes working on one repo don't share files.
 //!
 //! Layout and naming follow Claude Code's own `--worktree` defaults, so
-//! `claude rm` and friends recognise what tayson creates: the folder is
+//! `claude rm` and friends recognise what umbr creates: the folder is
 //! `<repo>/.claude/worktrees/<name>` and the branch `worktree-<name>`.
 //! Everything shells out to `git`.
 
@@ -109,7 +109,7 @@ pub fn worktree_path(repo: &Path, name: &str) -> PathBuf {
     repo.join(".claude").join("worktrees").join(name)
 }
 
-/// Names of the worktrees tayson/Claude already made under `<repo>/.claude/worktrees`.
+/// Names of the worktrees umbr/Claude already made under `<repo>/.claude/worktrees`.
 pub fn existing_names(repo: &Path) -> Vec<String> {
     let dir = repo.join(".claude").join("worktrees");
     std::fs::read_dir(dir)
