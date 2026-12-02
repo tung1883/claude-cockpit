@@ -553,7 +553,7 @@ mod bench {
 
     #[test]
     fn preview_cache_follows_the_file() {
-        let path = std::env::temp_dir().join(format!("cockpit-preview-test-{}.jsonl", std::process::id()));
+        let path = std::env::temp_dir().join(format!("umbr-preview-test-{}.jsonl", std::process::id()));
         let line = |t: &str| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{t}\"}}}}
 ");
         std::fs::write(&path, line("first prompt")).unwrap();

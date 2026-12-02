@@ -55,8 +55,13 @@ fn add_account(name: String, agent: String, use_existing: bool) -> Answer<()> {
 }
 
 #[tauri::command(async)]
-fn copy_session(from: String, to: String, id: String) -> Answer<usize> {
-    text(data::copy_session(&from, &to, &id))
+fn copy_session(from: String, to: String, id: String, conflict: String) -> Answer<(usize, String)> {
+    text(data::copy_session(&from, &to, &id, &conflict))
+}
+
+#[tauri::command(async)]
+fn handoff_compare(from: String, to: String, id: String) -> Answer<Option<data::Compared>> {
+    text(data::handoff_compare(&from, &to, &id))
 }
 
 #[tauri::command(async)]
@@ -217,8 +222,8 @@ fn open_pane(spec: OpenSpec, app: AppHandle, shared: State<'_, Shared>) -> Answe
 }
 
 #[tauri::command(async)]
-fn hand_off(key: u32, to: String, new_key: u32, cols: u16, rows: u16, app: AppHandle, shared: State<'_, Shared>) -> Answer<(PaneInfo, usize)> {
-    text(host::hand_off(&app, shared.inner(), key, to, new_key, cols, rows))
+fn hand_off(key: u32, to: String, new_key: u32, cols: u16, rows: u16, conflict: String, app: AppHandle, shared: State<'_, Shared>) -> Answer<(PaneInfo, usize)> {
+    text(host::hand_off(&app, shared.inner(), key, to, new_key, cols, rows, &conflict))
 }
 
 // Input and resizing stay on one thread, so keystrokes keep their order.
@@ -296,7 +301,7 @@ fn main() {
         .manage(visual::Running::default())
         .manage(visual::Checking::default())
         .invoke_handler(tauri::generate_handler![
-            about, accounts, agents, add_account, copy_session, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
+            about, accounts, agents, add_account, copy_session, handoff_compare, handoff_targets, folders, folder_sessions, all_sessions, session_dir, transcript, complete_dir, repo,
             saved_layout, rename_session, clone_session, delete_session, remove_account, account_folders, notify_mode, set_notify_mode, memory_files, read_memory, write_memory, prompt_tree, tree_stamp, branch_session, git_overview, git_files, git_diff, restore_plan, discard_layout, open_pane, hand_off, write_pane, resize_pane, worktree_status, close_pane, tick, shut_down,
             editing::editor_open, editing::editor_close, editing::editor_match, editing::editor_block, editing::editor_edit, editing::editor_delete_info,
             editing::editor_delete, editing::editor_cut_info, editing::editor_cut, editing::editor_fork, editing::editor_undo, editing::editor_save,

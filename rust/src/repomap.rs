@@ -28,7 +28,7 @@ use syn::visit::Visit;
 const MAX_FILES: usize = 4000;
 const MAX_FILE_BYTES: u64 = 1_500_000;
 /// Where a repository can say how its modules group into areas.
-pub const AREAS_FILE: &str = ".cockpit/map.json";
+pub const AREAS_FILE: &str = ".umbr/map.json";
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Field {
@@ -722,6 +722,7 @@ pub fn root_of(dir: &Path) -> Result<PathBuf> {
 
 /// Maps the checkout at `root`.
 pub fn scan(root: &Path) -> Result<RepoMap> {
+    crate::paths::adopt_project_dir(root);
     let files = listed(root)?;
     let crates = crates(root, &files);
     let mut skipped = Vec::new();
@@ -829,13 +830,14 @@ pub fn scan(root: &Path) -> Result<RepoMap> {
     Ok(RepoMap { root: root.display().to_string(), modules, loops, areas, areas_chosen, areas_ordered: !order.is_empty(), skipped })
 }
 
-/// Keeps the order to show areas in, in the repository's `.cockpit/map.json`;
+/// Keeps the order to show areas in, in the repository's `.umbr/map.json`;
 /// an empty one forgets it. The rest of the file stays as it is.
 pub fn save_order(root: &Path, order: &[String]) -> Result<()> {
     if order.len() > 500 || order.iter().any(|a| a.is_empty() || a.len() > 200 || a.chars().any(char::is_control)) {
         return Err(anyhow!("that is not an order of areas umbr can keep"));
     }
-    let dir = root.join(".cockpit");
+    crate::paths::adopt_project_dir(root);
+    let dir = root.join(".umbr");
     if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
         return Err(anyhow!("{} is not a plain folder", dir.display()));
     }

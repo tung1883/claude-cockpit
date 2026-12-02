@@ -126,12 +126,7 @@ const isReport = (data) => /^\x1b(\[<|\[M|\[I$|\[O$|\[[?>]|\]|P)/.test(data) || 
 
 function send(key, data) {
   // A session that ended at its limit has no program to type to.
-  const pane = state.panes.get(key);
-  if (pane?.ended) {
-    if (data === '\r') closePane(pane);
-    else if (data === 'o') handOffPane(pane);
-    return;
-  }
+  if (state.panes.get(key)?.ended) return;
   invoke('write_pane', { key, data, typed: !isReport(data) }).catch(() => {});
 }
 
@@ -357,21 +352,37 @@ async function pickTarget(from, what, running) {
   });
 }
 
+/** What to do when `to` already holds the session: '' when it does not, else
+ *  'replace', 'new' or 'use'; null when cancelled or it could not be checked. */
+async function chooseConflict(from, to, id) {
+  const found = await call('handoff_compare', { from, to, id });
+  if (found === undefined) return null;
+  if (!found) return '';
+  const buttons = [{ label: 'Cancel', value: null }];
+  if (found.relation === 'same') buttons.push({ label: 'Use the one there', value: 'use', primary: true });
+  else buttons.push({ label: 'Replace', value: 'replace' }, { label: 'Copy as new', value: 'new', primary: true });
+  const note = found.relation === 'older' ? '' : found.relation === 'same' ? '' : ' Replacing loses what only the one there has.';
+  return ask('The session is already there', found.text + note, buttons);
+}
+
 async function handOffPane(pane) {
-  if (!pane || pane.dead || pane.info.kind !== 'claude') { toast('Choose a Claude Code pane to hand off'); return; }
+  if (!pane || pane.dead || pane.info.kind !== 'claude') { toast('Choose a Claude Code pane to hand off'); return false; }
   const to = await pickTarget(pane.info.account, `The session in “${pane.title}” is copied and resumed in the same place. The old pane closes only after the new one starts.`, pane.status === 'working' && !pane.ended);
-  if (!to || !state.panes.has(pane.key)) return;
+  if (!to || !state.panes.has(pane.key)) return false;
+  if (!pane.info.sessionId) { toast('This pane has not reported its session yet'); return false; }
+  const conflict = await chooseConflict(pane.info.account, to, pane.info.sessionId);
+  if (conflict === null || !state.panes.has(pane.key)) return false;
   const key = state.nextKey++;
   const next = makePane(key, { account: to, dir: pane.info.dir, project: pane.info.project });
   next.mode = 'hidden';
   let result;
   try {
-    result = await invoke('hand_off', { key: pane.key, to, newKey: key, cols: pane.term.cols, rows: pane.term.rows });
+    result = await invoke('hand_off', { key: pane.key, to, newKey: key, cols: pane.term.cols, rows: pane.term.rows, conflict });
   } catch (error) {
     dropPane(next);
     render();
     toast(`Handoff failed: ${error}`, { bad: true });
-    return;
+    return false;
   }
   const [info, stripped] = result;
   next.info = info;
@@ -391,6 +402,7 @@ async function handOffPane(pane) {
   focusTerminal();
   toast(`Handed off to ${to}` + (stripped ? ` (${stripped} thinking blocks left out)` : ''));
   refreshAccounts();
+  return true;
 }
 
 // ---------------------------------------------------------------- new pane
@@ -630,9 +642,15 @@ async function resumeSession(s, accountName = s.account) {
 async function handOffSession(s) {
   const to = await pickTarget(s.account, `“${s.title}” is copied to the account you choose and resumed there.`, false);
   if (!to) return;
-  const stripped = await call('copy_session', { from: s.account, to, id: s.id });
-  if (stripped === undefined) return;
-  await resumeSession(s, to);
+  const conflict = await chooseConflict(s.account, to, s.id);
+  if (conflict === null) return;
+  let id = s.id;
+  if (conflict !== 'use') {
+    const copied = await call('copy_session', { from: s.account, to, id: s.id, conflict });
+    if (copied === undefined) return;
+    id = copied[1];
+  }
+  await resumeSession({ ...s, id }, to);
 }
 
 const library = { sessions: null, filter: '', query: '', selected: null };
@@ -1022,15 +1040,13 @@ async function start() {
     const pane = state.panes.get(payload.key);
     if (!pane) return;
     if (payload.limit) {
-      // Kept, so the session can go on in another account.
+      // As on the main screen: the hand-off is offered at once. Declined, the
+      // pane closes like any other that exited.
       pane.ended = true;
       pane.limited = true;
       pane.starting = false;
-      pane.screen.append(h('div', { class: 'dead ended' },
-        h('span', {}, `${pane.info.account} is at its usage limit, so this session ended. Continue it in another account?`),
-        h('button', { class: 'go', title: 'o', onclick: () => handOffPane(pane) }, 'Hand off'),
-        h('button', { class: 'ghost', title: 'Enter', onclick: () => closePane(pane) }, 'Close pane')));
       render();
+      handOffPane(pane).then((done) => { if (!done && state.panes.has(pane.key)) closePane(pane); });
       return;
     }
     if (payload.ok) { dropPane(pane); render(); focusTerminal(); return; }

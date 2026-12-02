@@ -154,3 +154,13 @@ fn pages_are_started_listed_and_kept_inside_the_repository() {
     assert!(prompt.contains("docs/architecture/flows/handoff.md") && prompt.contains("only a person marks a page reviewed"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_review_recorded_before_the_rename_is_still_read() {
+    let body = r#"{"diagrams":"d","code":{"a":"b"}}"#;
+    for mark in ["umbr", "cockpit"] {
+        let page = format!("# page\n\n<!-- {mark}:flow-reviewed {body} -->\n");
+        let record = record_of(&page).unwrap_or_else(|| panic!("{mark}"));
+        assert_eq!(record.diagrams, "d");
+    }
+}

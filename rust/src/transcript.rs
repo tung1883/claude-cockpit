@@ -1784,7 +1784,7 @@ fn edit_block(st: &mut State, ri: usize, whole: bool, profiles: &[Profile], mark
     let json_mode = whole || r.kind == Kind::Tool || r.kind == Kind::Mcp || r.kind == Kind::Agent;
     let original = if whole { serde_json::to_string_pretty(block).unwrap_or_default() } else { block_body(block) };
     let ext = if json_mode { "json" } else { "txt" };
-    let tmp = std::env::temp_dir().join(format!("cockpit-transcript-{}.{ext}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("umbr-transcript-{}.{ext}", std::process::id()));
     std::fs::write(&tmp, &original)?;
     let etitle = format!("{} {}{} — {}", r.label(), r.kind.filter_name(), if whole { " (JSON)" } else { "" }, &st.id[..st.id.len().min(8)]);
     crate::editor::edit_file(&tmp, profiles, mark, Some(&etitle))?;
@@ -2105,7 +2105,7 @@ mod tests {
 
     #[test]
     fn another_front_end_edits_through_the_same_rules() {
-        let dir = std::env::temp_dir().join(format!("cockpit-editor-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("umbr-editor-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("old.jsonl");
@@ -2136,7 +2136,7 @@ mod tests {
         // a fork has the change and leaves the file alone
         let forked = ed.fork(3).unwrap();
         assert!(std::fs::read_to_string(dir.join(format!("{forked}.jsonl"))).unwrap().contains("changed"));
-        assert!(dir.join(format!("{forked}.cpit-branch.json")).is_file());
+        assert!(dir.join(format!("{forked}.umbr-branch.json")).is_file());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         // someone else writes the session: saving is refused
         std::fs::write(&file, format!("{text}{{\"type\":\"mode\"}}\n")).unwrap();
@@ -2269,7 +2269,7 @@ mod tests {
     fn search_reaches_past_the_preview_cap() {
         let long = format!("{}needle_far_down", "x ".repeat(ROW_TEXT_CAP));
         let line = serde_json::json!({"type":"user","uuid":"a","message":{"role":"user","content":long}}).to_string();
-        let file = std::env::temp_dir().join(format!("cockpit-search-{}.jsonl", std::process::id()));
+        let file = std::env::temp_dir().join(format!("umbr-search-{}.jsonl", std::process::id()));
         std::fs::write(&file, line).unwrap();
         let mut st = State::load(&file, "id", "t", "acct").unwrap();
         let _ = std::fs::remove_file(&file);
@@ -2308,7 +2308,7 @@ mod tests {
             r#"{"type":"user","uuid":"c","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}"#,
             r#"{"type":"user","uuid":"d","message":{"role":"user","content":"now test it"}}"#,
         ];
-        let file = std::env::temp_dir().join(format!("cockpit-outline-{}.jsonl", std::process::id()));
+        let file = std::env::temp_dir().join(format!("umbr-outline-{}.jsonl", std::process::id()));
         std::fs::write(&file, lines.join("\n")).unwrap();
         let mut st = State::load(&file, "sid", "t", "acct").unwrap();
         let _ = std::fs::remove_file(&file);

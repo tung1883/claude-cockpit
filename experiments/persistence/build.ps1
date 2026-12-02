@@ -1,5 +1,5 @@
-# Builds ptest and puts cpit's bundled console next to it, so the test uses the
-# same pseudo-console as cpit's panes.
+# Builds ptest and puts umbr's bundled console next to it, so the test uses the
+# same pseudo-console as umbr's panes.
 $ErrorActionPreference = 'Stop'
 cargo build --release --manifest-path "$PSScriptRoot\Cargo.toml"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

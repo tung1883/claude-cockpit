@@ -146,7 +146,7 @@ pub fn install_statusline(name: &str, quiet: bool, only_if_missing: bool) -> Res
     Ok(true)
 }
 
-/// Create a profile and wire up the cockpit statusline in one step, so a new
+/// Create a profile and wire up the main screen statusline in one step, so a new
 /// account never sits there silently missing stats.
 pub fn create_account(name: &str) -> Result<Profile> {
     let profile = add_profile(name)?;

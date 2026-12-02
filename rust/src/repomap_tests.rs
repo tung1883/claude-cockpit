@@ -23,7 +23,7 @@ fn areas_are_shown_in_the_order_kept_for_them() {
 }
 
 pub(crate) fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("cockpit-map-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("umbr-map-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (path, text) in files {
         let full = dir.join(path);
@@ -133,7 +133,7 @@ fn areas_can_be_chosen_and_long_chains_do_not_overflow() {
             ("src/lib.rs", "mod a;\nmod b;\n"),
             ("src/a.rs", "fn x() {}\n"),
             ("src/b.rs", "fn x() {}\n"),
-            (".cockpit/map.json", "{\"areas\":[{\"name\":\"Second\",\"paths\":[\"src/b.rs\"]},{\"name\":\"Empty\",\"paths\":[\"none/\"]}]}"),
+            (".umbr/map.json", "{\"areas\":[{\"name\":\"Second\",\"paths\":[\"src/b.rs\"]},{\"name\":\"Empty\",\"paths\":[\"none/\"]}]}"),
         ],
     );
     let map = scan(&root).unwrap();

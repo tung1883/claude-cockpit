@@ -144,7 +144,7 @@ fn run(mut cmd: std::process::Command) -> bool {
 /// raised, so the caller can fall back to the terminal bell.
 fn desktop(body: &str) -> bool {
     // Test hook: run this program with the text as its only argument.
-    if let Some(prog) = std::env::var_os("CPIT_NOTIFY_CMD") {
+    if let Some(prog) = crate::paths::env("NOTIFY_CMD") {
         let mut cmd = std::process::Command::new(prog);
         cmd.arg(body);
         return run(cmd);
@@ -165,7 +165,7 @@ fn platform(body: &str) -> bool {
 #[cfg(windows)]
 fn windows_scripts() -> Option<std::path::PathBuf> {
     const FILES: [(&str, &str); 3] = [
-        ("cpit-toast.ps1", include_str!("../../scripts/notify/cpit-toast.ps1")),
+        ("umbr-toast.ps1", include_str!("../../scripts/notify/umbr-toast.ps1")),
         ("claude-toast.ps1", include_str!("../../scripts/notify/claude-toast.ps1")),
         ("claude-shortcut.ps1", include_str!("../../scripts/notify/claude-shortcut.ps1")),
     ];
@@ -177,7 +177,7 @@ fn windows_scripts() -> Option<std::path::PathBuf> {
             std::fs::write(&path, text).ok()?;
         }
     }
-    Some(dir.join("cpit-toast.ps1"))
+    Some(dir.join("umbr-toast.ps1"))
 }
 
 #[cfg(target_os = "macos")]
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn message_names_pane_and_project() {
-        assert_eq!(message("claude 2", "claude-cockpit", Kind::NeedsInput, None, None), "claude 2 · claude-cockpit needs input");
+        assert_eq!(message("claude 2", "umbr", Kind::NeedsInput, None, None), "claude 2 · umbr needs input");
         assert_eq!(message("shell 1", "app", Kind::Finished, None, None), "shell 1 · app finished");
     }
 

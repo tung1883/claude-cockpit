@@ -1,4 +1,4 @@
-// Split-screen: N Claude sessions side by side in one cockpit-owned
+// Split-screen: N Claude sessions side by side in one umbr-owned
 // terminal, each backed by its own real PTY (portable-pty) whose ANSI
 // output is parsed into an offscreen grid (vt100) and composited into its
 // own column instead of the child owning the whole console.
@@ -23,7 +23,7 @@ use crate::notify;
 use crate::osc7501;
 use crate::sidebar::{self, HasMeta, Mode, PaneMeta, Status, WorktreeInfo};
 use crate::workspace::{self, SavedPane, Start};
-use crate::{handoff, input::read_key, launch, layout, picker, profiles::Profile, quota, session, settings, ui, worktree};
+use crate::{input::read_key, launch, layout, picker, profiles::Profile, quota, session, settings, ui, worktree};
 use anyhow::Result;
 use vt100::{MouseProtocolEncoding, MouseProtocolMode};
 use crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
@@ -74,9 +74,6 @@ struct Pane {
     notified_at: Option<std::time::Instant>,
     /// Same for sub-agent notifications.
     sub_notified_at: Option<std::time::Instant>,
-    /// Its program ended while its account was at its usage limit: it stays
-    /// so its session can be handed off (see `stays_after_exit`).
-    ended: bool,
 }
 
 /// How long after a Claude pane's last resize it gets a Ctrl+L (screen
@@ -460,7 +457,7 @@ fn spawn_pane_cmd(
         worktree: None,
         limited: false,
     };
-    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, agent: Agent::Claude, started: std::time::SystemTime::now(), track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None, ended: false })
+    Ok(Pane { meta, parser, writer, master: pair.master, child, dirty, gen, rows_cache: Mutex::new(None), reported, sysprompt_tmp, claude, session_id: None, agent: Agent::Claude, started: std::time::SystemTime::now(), track: None, home: None, nudge_at: Mutex::new(None), last_input: Mutex::new(std::time::Instant::now()), notified_at: None, sub_notified_at: None })
 }
 
 /// Appends `;<sgr color params>` for one colour to an SGR sequence being built.
@@ -877,7 +874,7 @@ fn folder_label(path: &std::path::Path) -> String {
 }
 
 /// Picker for adding a pane, in three columns: the account, a folder (the one
-/// cockpit was launched from, then the account's other projects, then Choose
+/// umbr was launched from, then the account's other projects, then Choose
 /// path and New worktree) and a session there, new or existing. `/` searches
 /// every account's sessions instead.
 ///
@@ -1264,7 +1261,7 @@ fn open_in(panes: &mut Vec<Pane>, focus: &mut usize, target: &Target, cols: u16,
 /// picker so it can be driven directly (tests, a CLI entry).
 ///
 /// Returns `Some(Session)` if the user detached (Ctrl+B) — the panes keep
-/// running in the background and the cockpit can `resume` them later — or
+/// running in the background and the main screen can `resume` them later — or
 /// `None` if they quit (Ctrl+Q) or the last pane exited.
 pub fn run_split_profiles(profiles: &[Profile], profile_names: &[String]) -> Result<Option<Session>> {
     let cwd = std::env::current_dir()?;
@@ -1366,7 +1363,7 @@ fn start_split(profiles: &[Profile], targets: &[Target], cwd: std::path::PathBuf
 
     ui::hide_cursor();
     // The shared `cwd` here (not each pane's own project) is what F9/`
-    // shell`'s drop-to-shell and F7's "add a pane" default to — cockpit's
+    // shell`'s drop-to-shell and F7's "add a pane" default to — umbr's
     // own launch directory, not whichever project a given pane happens to
     // be running in.
     let exit = run_loop(&mut panes, &mut focus, profiles, &cwd, &mut keeper, toast);
@@ -1414,7 +1411,7 @@ impl Keeper {
         // What runs now, for the other app to see (see `workspace`).
         let running = panes
             .iter()
-            .filter(|p| p.home.is_none() && !p.ended)
+            .filter(|p| p.home.is_none())
             .map(|p| workspace::Running {
                 profile: p.meta.profile.clone(),
                 session_id: if p.claude { p.saved().session_id } else { None },
@@ -1439,7 +1436,7 @@ impl Keeper {
 
 /// A detached split/session handed back to the cockpit: its panes' PTYs and
 /// reader threads keep running so it can be resumed with its screen state
-/// intact. Dropping it (cockpit quit, or a quit/errored resume) kills the
+/// intact. Dropping it (umbr quit, or a quit/errored resume) kills the
 /// child processes.
 pub struct Session {
     panes: Vec<Pane>,
@@ -1463,7 +1460,7 @@ impl Drop for Session {
 }
 
 /// Whether the run loop returned because the user quit/last pane exited, or
-/// because they detached back to the cockpit.
+/// because they detached back to the main screen.
 enum LoopExit {
     Quit,
     Detach,
@@ -1596,13 +1593,6 @@ fn name_pane(panes: &[Pane], pane: &mut Pane) {
     }
 }
 
-/// Whether a pane whose program just ended stays on screen instead of closing:
-/// only an agent session that can move to another account, whose own account
-/// is at its usage limit. Anything else ending is someone closing it.
-fn stays_after_exit(can_hand_off: bool, home: bool, has_session: bool, at_limit: bool) -> bool {
-    can_hand_off && !home && has_session && at_limit
-}
-
 /// How often the panes' accounts are checked for a usage limit.
 const QUOTA_EVERY: Duration = Duration::from_secs(5);
 
@@ -1644,34 +1634,36 @@ fn find_new_sessions(panes: &mut [Pane]) {
 /// Moves the focused pane's session to another account: copies it, starts it
 /// there in the same place, and only then closes the old pane. Returns a
 /// message worth showing.
-fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Result<Option<String>> {
+fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Result<(Option<String>, bool)> {
+    let running = panes[focus].child.try_wait().ok().flatten().is_none();
     let old = &panes[focus];
     if !old.claude {
-        return Ok(Some("only a Claude pane can be handed off".to_string()));
+        return Ok((Some("only a Claude pane can be handed off".to_string()), false));
     }
     let from = old.meta.profile.clone();
     if !old.agent.can_hand_off() {
-        return Ok(Some(format!("handing off is only available for Claude Code, not {}", old.agent.title())));
+        return Ok((Some(format!("handing off is only available for Claude Code, not {}", old.agent.title())), false));
     }
-    let Some(id) = old.saved().session_id else { return Ok(Some("this pane has not reported its session".to_string())) };
+    let Some(id) = old.saved().session_id else { return Ok((Some("this pane has not reported its session".to_string()), false)) };
     let mark = profiles.iter().position(|p| p.name == from).map_or(-1, |i| i as i64);
-    if old.meta.status == Status::Working && !old.ended {
+    if old.meta.status == Status::Working && running {
         let option = |label: &str, value: &str| picker::ListOption { label: label.into(), value: value.into(), note: None };
         let options = [option("No, let it finish", "no"), option("Yes, hand it off now", "yes")];
         let answer = picker::choose_from_list(profiles, mark, "This pane is still working. Hand it off anyway?", Some("what it has not written yet is lost"), &options, None)?;
         if !matches!(answer, picker::ListChoice::Picked(v) if v == "yes") {
-            return Ok(None);
+            return Ok((None, false));
         }
     }
     if !profiles.iter().any(|p| p.name != from && p.agent.can_hand_off()) {
-        return Ok(Some("need a second Claude account to hand off into".to_string()));
+        return Ok((Some("need a second Claude account to hand off into".to_string()), false));
     }
-    let Some(to) = crate::pick_handoff_target(profiles, mark, &from)? else { return Ok(None) };
-    let copied = match handoff::copy_session(&from, &to, &id) {
-        Ok(copied) => copied,
-        Err(e) => return Ok(Some(format!("handoff failed: {e}"))),
+    let Some(to) = crate::pick_handoff_target(profiles, mark, &from)? else { return Ok((None, false)) };
+    let landed = match crate::copy_asking(profiles, mark, &from, &to, &id) {
+        Ok(Some(landed)) => landed,
+        Ok(None) => return Ok((None, false)),
+        Err(e) => return Ok((Some(format!("handoff failed: {e}")), false)),
     };
-    let (copy, stripped) = (copied.target.clone(), copied.stripped);
+    let (copy, stripped) = (landed.target.clone(), landed.stripped);
     // Claude finds a session by the folder it started in.
     let place = old.meta.worktree.as_ref().map_or(&old.meta.project, |w| &w.path);
     let dir = sessions::started_folder(&copy)
@@ -1679,13 +1671,15 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
         .filter(|d| d.is_dir())
         .unwrap_or_else(|| place.clone());
     let (rows, cols) = old.parser.lock().map(|p| p.screen().size()).unwrap_or((24, 80));
-    let mut new = match spawn_claude_pane(&to, &dir, &Start::Resume(id), cols, rows) {
+    let mut new = match spawn_claude_pane(&to, &dir, &Start::Resume(landed.id.clone()), cols, rows) {
         Ok(pane) => pane,
         Err(e) => {
             // Left behind, the copy would block the next attempt, and leave
             // the other account holding part of a session.
-            copied.undo();
-            return Ok(Some(format!("handoff failed: {e}")));
+            if let Some(copied) = landed.copied {
+                copied.undo();
+            }
+            return Ok((Some(format!("handoff failed: {e}")), false));
         }
     };
     new.meta = PaneMeta { profile: to.clone(), limited: false, status: Status::Unknown, title: String::new(), ..old.meta.clone() };
@@ -1693,7 +1687,7 @@ fn hand_off_pane(panes: &mut [Pane], focus: usize, profiles: &[Profile]) -> Resu
     let mut replaced = std::mem::replace(&mut panes[focus], new);
     let _ = replaced.child.kill();
     let note = if stripped == 0 { String::new() } else { format!(" ({stripped} thinking blocks stripped)") };
-    Ok(Some(format!("handed off from {from} to {to}{note}")))
+    Ok((Some(format!("handed off from {from} to {to}{note}")), true))
 }
 
 /// Puts a freshly spawned pane on screen: small (or full when another pane is
@@ -2404,7 +2398,7 @@ fn side_key(code: KeyCode, panes: &mut Vec<Pane>, focus: &mut usize, side: &mut 
     (toast, quit)
 }
 
-fn pane_label(p: &Pane, width: usize, focused: bool, full: bool, scrolled: usize) -> String {
+fn pane_label(p: &Pane, number: Option<usize>, width: usize, focused: bool, full: bool, scrolled: usize) -> String {
     let wt = p.meta.worktree.as_ref().map(|w| format!(" wt:{}", w.name)).unwrap_or_default();
     let mut suffix = if full { "  (full)".to_string() } else { String::new() };
     if scrolled > 0 {
@@ -2412,7 +2406,8 @@ fn pane_label(p: &Pane, width: usize, focused: bool, full: bool, scrolled: usize
     }
     let badge = sidebar::badge(&p.meta);
     let badge_w = badge.map_or(0, |(t, _)| t.chars().count() + 1);
-    let head = format!(" {} · {}", p.meta.title, sidebar::project_name(&p.meta.project));
+    let number = number.filter(|n| *n <= 9).map_or(String::new(), |n| format!("{n}. "));
+    let head = format!(" {number}{} · {} · {}", p.meta.title, p.meta.profile, sidebar::project_name(&p.meta.project));
     let mut text = format!("{head}{wt}{suffix}");
     let room = width.saturating_sub(badge_w);
     let truncated = text.chars().count() > room;
@@ -2503,11 +2498,12 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
                 rows
             })
             .collect();
+        let numbers = sidebar::numbered(panes);
         for grow in 0..lay.grows {
             let labels: Vec<String> = (0..lay.gcols)
                 .map(|gc| {
                     let pos = grow * lay.gcols + gc;
-                    if pos < n { pane_label(&panes[drawn[pos]], pc, drawn[pos] == focus, full, guards[pos].screen().scrollback()) } else { blank.clone() }
+                    if pos < n { pane_label(&panes[drawn[pos]], numbers.iter().position(|&i| i == drawn[pos]).map(|n| n + 1), pc, drawn[pos] == focus, full, guards[pos].screen().scrollback()) } else { blank.clone() }
                 })
                 .collect();
             main.push(labels.join(SEP));
@@ -2553,22 +2549,16 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
         panes.len()
     );
     // Stays until the limit resets or the pane moves: the toast is brief.
-    // An ended pane says so itself, below.
-    let mut limited: Vec<&str> = panes.iter().filter(|p| p.meta.limited && !p.ended).map(|p| p.meta.profile.as_str()).collect();
+    let mut limited: Vec<&str> = panes.iter().filter(|p| p.meta.limited).map(|p| p.meta.profile.as_str()).collect();
     limited.sort_unstable();
     limited.dedup();
     if !limited.is_empty() {
         // The key is offered only where handing off works.
-        let way = if panes.iter().any(|p| p.meta.limited && !p.ended && p.agent.can_hand_off()) { ": Ctrl+\\ o" } else { "" };
+        let way = if panes.iter().any(|p| p.meta.limited && p.agent.can_hand_off()) { ": Ctrl+\\ o" } else { "" };
         head.push_str(&format!("   {}", ui::color::red(&format!("● {} at limit{way}", limited.join(", ")))));
     }
     if blocked > 0 {
         head.push_str(&format!("   {}", ui::color::red(&format!("● {blocked} blocked"))));
-    }
-    let ended: Vec<&str> = panes.iter().filter(|p| p.ended).map(|p| p.meta.profile.as_str()).collect();
-    if !ended.is_empty() {
-        let which = if ended.len() == 1 { ended[0].to_string() } else { format!("{} panes", ended.len()) };
-        head.push_str(&format!("   {}", ui::color::red(&format!("● {which} ended at limit: Enter close · o hand off"))));
     }
     if let Some(t) = toast {
         let room = (cols as usize).saturating_sub(layout::vis_len(&head) + t.chars().count() + 3);
@@ -2604,7 +2594,7 @@ fn compose_frame(panes: &[Pane], focus: usize, cols: u16, rows: u16, side: &mut 
             ("Ctrl+\\", "menu"),
             ("F2", "list"),
             ("F5", "sidebar"),
-            ("F6", "switch"),
+            ("F6/Alt+N", "switch"),
             ("F7", "add"),
             ("F9", "shell"),
             ("F10", if full { "unfull" } else { "full" }),
@@ -2683,6 +2673,48 @@ fn selection_text(pane: &Pane, sel: &Sel) -> String {
     }
 }
 
+/// How a selected row ends.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ends {
+    /// A line break.
+    Break,
+    /// The terminal wrapped the line: it goes on in the next row.
+    Wrapped,
+    /// The row is full to its last column, so the program may have wrapped
+    /// it itself (Claude Code does).
+    Full,
+}
+
+/// Whether text starts something of its own: a list item, a quote, a heading,
+/// a table or box edge. Such a row is never the rest of the row above.
+fn starts_block(text: &str) -> bool {
+    let t = text.trim_start();
+    t.is_empty() || t.starts_with(['-', '*', '•', '>', '#', '|', '│', '┃', '└', '├', '┌', '╭', '╰', '⏺', '●', '❯', '$', '`']) || t.split_once(['.', ')']).is_some_and(|(n, _)| !n.is_empty() && n.len() <= 3 && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The rows' text as one string: a line that wrapped only because the pane is
+/// narrow stays one line.
+fn join_rows(rows: &[(String, Ends)]) -> String {
+    let mut out = String::new();
+    for (i, (text, ends)) in rows.iter().enumerate() {
+        let next = rows.get(i + 1).map(|(t, _)| t.as_str());
+        let joined = match (ends, next) {
+            (Ends::Wrapped, Some(_)) => true,
+            (Ends::Full, Some(next)) => !starts_block(next),
+            _ => false,
+        };
+        if joined {
+            out.push_str(text);
+        } else {
+            out.push_str(text.trim_end());
+            if next.is_some() {
+                out.push('\n');
+            }
+        }
+    }
+    out.trim_end().to_string()
+}
+
 fn extract_selection(p: &mut vt100::Parser, sel: &Sel) -> String {
     let ((sr, sc), (er, ec)) = sel.ordered();
     let keep = p.screen().scrollback();
@@ -2698,10 +2730,21 @@ fn extract_selection(p: &mut vt100::Parser, sel: &Sel) -> String {
         let c0 = if a == sr { sc } else { 0 };
         let c1 = if a == er { ec } else { cols.saturating_sub(1) };
         let text = p.screen().rows(c0, c1.saturating_sub(c0) + 1).nth(a - top).unwrap_or_default();
-        lines.push(text.trim_end().to_string());
+        // Only a row selected to its end can go on in the next.
+        let reaches_end = c1 + 1 >= cols && a != er;
+        let ends = if !reaches_end {
+            Ends::Break
+        } else if p.screen().row_wrapped((a - top) as u16) {
+            Ends::Wrapped
+        } else if text.trim_end().chars().count() + 1 >= cols as usize {
+            Ends::Full
+        } else {
+            Ends::Break
+        };
+        lines.push((text, ends));
     }
     p.set_scrollback(keep);
-    lines.join("\n").trim_end().to_string()
+    join_rows(&lines)
 }
 
 /// Which drawn pane covers terminal cell (`col`, `row`), both 0-based, with the
@@ -2740,6 +2783,35 @@ fn pane_origin(lay: &Layout, drawn: &[usize], idx: usize) -> Option<(u16, u16)> 
 
 /// Mouse-wheel step, in lines.
 const WHEEL_LINES: usize = 3;
+
+/// How far to scroll a pane whose text is being selected, for a pointer on
+/// terminal row `py` and a pane whose rows start at `top` and number `rows`:
+/// lines back (positive) when it is on or above the first row, forward
+/// (negative) on or below the last, more the farther out it is; 0 inside.
+fn edge_scroll(py: u16, top: u16, rows: u16) -> isize {
+    let last = top + rows.saturating_sub(1);
+    if py <= top {
+        (top - py) as isize + 1
+    } else if py >= last {
+        -(((py - last) as isize + 1).min(MAX_AUTOSCROLL))
+    } else {
+        0
+    }
+    .clamp(-MAX_AUTOSCROLL, MAX_AUTOSCROLL)
+}
+
+/// Where the selection's moving end is for a pointer at terminal cell
+/// `pointer`, in a pane whose top left cell is `origin` and that is
+/// `rows` x `cols`: its buffer row (`abs_row` turns a row of the view into
+/// one) and column. A pointer outside the pane counts as at its nearest edge.
+fn selection_head(pointer: (u16, u16), origin: (u16, u16), rows: u16, cols: u16, abs_row: impl Fn(u16) -> usize) -> (usize, u16) {
+    let c = pointer.0.saturating_sub(origin.0).min(cols.saturating_sub(1));
+    let r = pointer.1.saturating_sub(origin.1).min(rows.saturating_sub(1));
+    (abs_row(r), c)
+}
+
+/// Most lines one auto-scroll step moves.
+const MAX_AUTOSCROLL: isize = 5;
 
 /// Pause between auto-scroll steps while a selection is dragged past the
 /// pane's top or bottom edge.
@@ -2869,7 +2941,7 @@ fn cursor_escape(panes: &[Pane], focus: usize, lay: &Layout, drawn: &[usize]) ->
 }
 
 /// The command that, typed on its own line into a focused pane and followed
-/// by Enter, opens a shell pane — the same as pressing F9. cockpit can't see
+/// by Enter, opens a shell pane — the same as pressing F9. umbr can't see
 /// text once it's inside Claude, so it watches the keystrokes it forwards.
 const SHELL_CMD: &str = "/shell";
 
@@ -2892,7 +2964,7 @@ enum Act {
     Prev,
     Jump(usize),
     Move(Dir),
-    /// Back to the cockpit with the panes left running.
+    /// Back to the main screen with the panes left running.
     Detach,
     /// The main screen as a pane.
     Home,
@@ -3015,7 +3087,7 @@ fn act(a: Act, ctl: &mut Ctl, panes: &mut Vec<Pane>, focus: &mut usize, profiles
         // Leaving the split is the run loop's job, which sees this key first.
         Act::Detach => {}
         Act::HandOff => {
-            if let Some(t) = hand_off_pane(panes, *focus, profiles)? {
+            if let (Some(t), _) = hand_off_pane(panes, *focus, profiles)? {
                 ctl.say(t);
             }
             ui::hide_cursor(); // the pickers show it again
@@ -3098,8 +3170,16 @@ fn act(a: Act, ctl: &mut Ctl, panes: &mut Vec<Pane>, focus: &mut usize, profiles
         }
         Act::Next | Act::Prev | Act::Jump(_) | Act::Move(_) => {
             if sidebar::full_index(panes).is_some() {
-                // Nothing else is drawn; use the list (F2) to bring another up.
-                ctl.say("a pane is full — use the list (F2) to switch");
+                // Only the full pane is drawn: a number brings another one up.
+                match a {
+                    Act::Jump(k) => {
+                        if let Some(&t) = sidebar::numbered(panes).get(k.wrapping_sub(1)) {
+                            sidebar::set_mode(panes, focus, t, Mode::Full, cap);
+                            sidebar::focus_pane(panes, focus, t);
+                        }
+                    }
+                    _ => ctl.say("a pane is full — use the list (F2) or a number to switch"),
+                }
             } else {
                 let drawn = sidebar::drawn(panes);
                 let n = drawn.len();
@@ -3261,8 +3341,9 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                 let lay = make_layout(cols, rows, drawn.len().max(1));
                 if let Some((c0, r0)) = pane_origin(&lay, &drawn, sel.pane) {
                     let (px, py) = ctl.pointer;
-                    let dir: isize = if py < r0 { 1 } else if py >= r0 + lay.pane_rows { -1 } else { 0 };
-                    if dir != 0 {
+                    let dir = edge_scroll(py, r0, lay.pane_rows);
+                    // Not before the pointer has moved: a press on an edge row is not a drag.
+                    if dir != 0 && sel.anchor != sel.head {
                         scroll_pane(&panes[sel.pane], dir);
                         let edge = if dir > 0 { 0 } else { lay.pane_rows.saturating_sub(1) };
                         let c = px.saturating_sub(c0).min(lay.pane_cols.saturating_sub(1));
@@ -3322,9 +3403,9 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                     if ctrl && k.code == KeyCode::Char('q') {
                         return Ok(LoopExit::Quit);
                     }
-                    // Ctrl+B detaches back to the cockpit with every pane left
+                    // Ctrl+B detaches back to the main screen with every pane left
                     // running (its reader thread keeps draining output); the
-                    // cockpit can resume it, also with Ctrl+B.
+                    // umbr can resume it, also with Ctrl+B.
                     if ctrl && k.code == KeyCode::Char('b') {
                         return Ok(LoopExit::Detach);
                     }
@@ -3359,6 +3440,15 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                     // list, F5 hides or shows the list box. (Tab/BackTab can't
                     // be used: they belong to the focused pane — Claude uses
                     // Shift+Tab itself.)
+                    // Alt+1..9 goes straight to that numbered pane.
+                    if alt && !ctrl {
+                        if let KeyCode::Char(d @ '1'..='9') = k.code {
+                            if act(Act::Jump(d as usize - '0' as usize), &mut ctl, panes, focus, profiles, cwd)? {
+                                return Ok(LoopExit::Quit);
+                            }
+                            continue;
+                        }
+                    }
                     let fa = fkey_action(k.code, shift);
                     if ctl.side.focus {
                         if matches!(fa, Some(Act::List | Act::Sidebar)) {
@@ -3381,28 +3471,6 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                     if let Some(a) = fa {
                         if act(a, &mut ctl, panes, focus, profiles, cwd)? {
                             return Ok(LoopExit::Quit);
-                        }
-                        continue;
-                    }
-                    // A pane whose session ended at its usage limit has no
-                    // program to type to: Enter closes it, o hands it off.
-                    if panes[*focus].ended {
-                        ctl.force = true;
-                        match k.code {
-                            KeyCode::Enter if !ctrl && !alt => {
-                                if remove_pane(panes, focus, *focus) {
-                                    return Ok(LoopExit::Quit);
-                                }
-                                settle(panes, focus, cols, rows);
-                                ctl.prev.clear();
-                                ctl.force = true;
-                            }
-                            KeyCode::Char('o') if !ctrl && !alt => {
-                                if act(Act::HandOff, &mut ctl, panes, focus, profiles, cwd)? {
-                                    return Ok(LoopExit::Quit);
-                                }
-                            }
-                            _ => ctl.say("it ended: Enter closes, o hands off"),
                         }
                         continue;
                     }
@@ -3478,11 +3546,23 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                             // The pane under the pointer, else the focused one; off
                             // a pane's text (a label, the list) its top left cell.
-                            let (target, row, col) = match pane_cell(&lay, &drawn, m.column, m.row) {
+                            let (mut target, mut row, mut col) = match pane_cell(&lay, &drawn, m.column, m.row) {
                                 Some((idx, row, col)) => (idx, row.unwrap_or(0), col),
                                 None => (*focus, 0, 0),
                             };
+                            // While text is being selected the wheel scrolls
+                            // that pane, wherever the pointer is.
+                            let selecting = ctl.sel.map(|s| s.pane).filter(|_| ctl.dragging);
+                            if let Some(pane) = selecting {
+                                target = pane;
+                                (row, col) = (0, 0);
+                                ctl.pointer = (m.column, m.row);
+                            }
                             wheel_pane(&panes[target], m.kind == MouseEventKind::ScrollUp, col, row);
+                            // The selection goes on to where the pointer is now.
+                            if let (Some(pane), Some(sel), Some(origin)) = (selecting, ctl.sel.as_mut(), selecting.and_then(|p| pane_origin(&lay, &drawn, p))) {
+                                sel.head = selection_head((m.column, m.row), origin, lay.pane_rows, lay.pane_cols, |r| abs_row(&panes[pane], r));
+                            }
                             ctl.force = true;
                         }
                         // Selecting text is done here, since mouse capture
@@ -3512,10 +3592,8 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                         MouseEventKind::Drag(MouseButton::Left) => {
                             ctl.pointer = (m.column, m.row);
                             if let Some(sel) = ctl.sel.as_mut() {
-                                if let Some((c0, r0)) = pane_origin(&lay, &drawn, sel.pane) {
-                                    let c = m.column.saturating_sub(c0).min(lay.pane_cols.saturating_sub(1));
-                                    let r = m.row.saturating_sub(r0).min(lay.pane_rows.saturating_sub(1));
-                                    let head = (abs_row(&panes[sel.pane], r), c);
+                                if let Some(origin) = pane_origin(&lay, &drawn, sel.pane) {
+                                    let head = selection_head((m.column, m.row), origin, lay.pane_rows, lay.pane_cols, |r| abs_row(&panes[sel.pane], r));
                                     if head != sel.head {
                                         sel.head = head;
                                         ctl.force = true;
@@ -3565,20 +3643,29 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
         let mut i = 0;
         let mut removed = false;
         while i < panes.len() {
-            if panes[i].ended {
-                i += 1;
-                continue;
-            }
             if let Ok(Some(status)) = panes[i].child.try_wait() {
+                // A session that ended at its account's usage limit (by /exit
+                // too) is offered a hand-off, as on the main screen. Declined
+                // or failed, it closes like any other pane.
                 let p = &panes[i];
-                let at_limit = p.claude && quota::load(&p.meta.profile).and_then(|q| quota::limit(&q)).is_some();
-                if stays_after_exit(p.claude && p.agent.can_hand_off(), p.home.is_some(), p.saved().session_id.is_some(), at_limit) {
-                    panes[i].ended = true;
-                    panes[i].meta.limited = true;
-                    ctl.say(format!("{} is at its limit: its session ended", panes[i].meta.profile));
-                    removed = true;
-                    i += 1;
-                    continue;
+                let screen = p.parser.lock().ok().map(|p| p.screen().contents());
+                let at_limit = p.claude && p.agent.can_hand_off() && p.home.is_none() && p.saved().session_id.is_some() && quota::ended_at_limit(&p.meta.profile, screen.as_deref());
+                if at_limit {
+                    let (cols, rows) = crossterm::terminal::size().unwrap_or((80, 24));
+                    ctl.typed.clear();
+                    let (note, done) = hand_off_pane(panes, i, profiles)?;
+                    ui::hide_cursor();
+                    ctl.prev.clear();
+                    ctl.force = true;
+                    ctl.limits_checked = None;
+                    if let Some(note) = note {
+                        ctl.say(note);
+                    }
+                    if done {
+                        settle(panes, focus, cols, rows);
+                        i += 1;
+                        continue;
+                    }
                 }
                 // A clean exit is the user closing it; a failed one stays saved.
                 if !status.success() && panes[i].home.is_none() {
@@ -3604,15 +3691,6 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_a_session_that_can_move_and_is_at_its_limit_stays() {
-        assert!(stays_after_exit(true, false, true, true));
-        assert!(!stays_after_exit(true, false, true, false), "a plain /exit closes the pane");
-        assert!(!stays_after_exit(false, false, true, true), "a shell, Codex or Pi has nowhere to go");
-        assert!(!stays_after_exit(true, true, true, true), "nor the main screen");
-        assert!(!stays_after_exit(true, false, false, true), "nor a pane with no session to copy");
-    }
 
     /// Records every individual `write` call, since the whole point of the
     /// DSR reply is that it lands in exactly one.
@@ -3757,7 +3835,7 @@ mod tests {
     /// before every key.
     #[test]
     fn tab_cycles_through_the_matches_of_what_was_typed() {
-        let root = std::env::temp_dir().join(format!("cockpit-cycle-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-cycle-{}", std::process::id()));
         for d in ["docs/inner", "Documents", "Downloads", "other/only"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
@@ -3984,6 +4062,47 @@ mod tests {
         assert_eq!(pane_cell(&lay, &drawn, 21, 5), Some((4, Some(3), 3)));
         assert_eq!(pane_cell(&lay, &drawn, 6, 1), Some((3, None, 1))); // label row
         assert_eq!(pane_origin(&lay, &drawn, 4), Some((18, 2)));
+    }
+
+    #[test]
+    fn the_selection_follows_the_pointer_as_the_pane_scrolls_under_it() {
+        // A pane of 10 rows x 40 columns whose top left cell is (30, 5), over
+        // a buffer: the view's row r is buffer row `top + r`.
+        let at = |top: usize| move |r: u16| top + r as usize;
+        assert_eq!(selection_head((35, 8), (30, 5), 10, 40, at(100)), (103, 5));
+        // The wheel scrolled the pane back 3 lines; the pointer has not moved.
+        assert_eq!(selection_head((35, 8), (30, 5), 10, 40, at(97)), (100, 5), "the head follows the text under the pointer");
+        // Past the edges it stays at the nearest cell.
+        assert_eq!(selection_head((5, 1), (30, 5), 10, 40, at(100)), (100, 0));
+        assert_eq!(selection_head((90, 40), (30, 5), 10, 40, at(100)), (109, 39));
+    }
+
+    #[test]
+    fn a_pointer_at_a_pane_edge_scrolls_it_faster_the_farther_it_is() {
+        // A pane of 10 rows starting at terminal row 5.
+        assert_eq!(edge_scroll(8, 5, 10), 0);
+        assert_eq!(edge_scroll(5, 5, 10), 1, "on the first row");
+        assert_eq!(edge_scroll(3, 5, 10), 3, "above it");
+        assert_eq!(edge_scroll(14, 5, 10), -1, "on the last row");
+        assert_eq!(edge_scroll(16, 5, 10), -3);
+        assert_eq!(edge_scroll(0, 50, 10), 5, "no more than the most");
+    }
+
+    #[test]
+    fn a_line_wrapped_by_a_narrow_pane_copies_as_one_line() {
+        let mut p = vt100::Parser::new(5, 10, 0);
+        p.process(b"abcdefghijklmnop\r\nnext line\r\n- item\r\n");
+        let sel = Sel { pane: 0, anchor: (0, 0), head: (3, 9) };
+        assert_eq!(extract_selection(&mut p, &sel), "abcdefghijklmnop\nnext line\n- item");
+        // A program that breaks its own lines at the width: a full row goes on.
+        let mut q = vt100::Parser::new(5, 10, 0);
+        q.process(b"abcdefghi \r\nthe rest\r\n");
+        let sel = Sel { pane: 0, anchor: (0, 0), head: (1, 9) };
+        assert_eq!(extract_selection(&mut q, &sel), "abcdefghi the rest");
+        let rows = [("short".to_string(), Ends::Break), ("next".to_string(), Ends::Break)];
+        assert_eq!(join_rows(&rows), "short\nnext");
+        let rows = [("abcdefghi ".to_string(), Ends::Full), ("- item".to_string(), Ends::Break)];
+        assert_eq!(join_rows(&rows), "abcdefghi\n- item", "a list item is not the rest of the line above");
     }
 
     #[test]

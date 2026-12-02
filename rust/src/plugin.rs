@@ -39,9 +39,9 @@ fn write_to(dir: &Path, exe: &Path) -> std::io::Result<()> {
 }
 
 /// The folder to pass to `--plugin-dir`, up to date. None when turned off with
-/// `CPIT_NO_PLUGIN` or when it cannot be written (Claude then starts without it).
+/// `UMBR_NO_PLUGIN` or when it cannot be written (Claude then starts without it).
 pub fn dir() -> Option<PathBuf> {
-    if std::env::var_os("CPIT_NO_PLUGIN").is_some() {
+    if crate::paths::env("NO_PLUGIN").is_some() {
         return None;
     }
     // One folder per executable name, so umbr and umbr-dev don't overwrite
@@ -58,15 +58,15 @@ mod tests {
 
     #[test]
     fn writes_and_repairs_the_plugin() {
-        let dir = std::env::temp_dir().join(format!("cockpit-plugin-{}", std::process::id()));
-        let exe = Path::new("C:\\tools\\cpit.exe");
+        let dir = std::env::temp_dir().join(format!("umbr-plugin-{}", std::process::id()));
+        let exe = Path::new("C:\\tools\\umbr.exe");
         write_to(&dir, exe).unwrap();
         for (name, text) in FILES.iter().filter(|(name, _)| *name != HOOKS) {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), *text, "{name}");
         }
         let hooks: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(HOOKS)).unwrap()).unwrap();
         assert_eq!(hooks["modules"][0], "./register.tsx");
-        assert_eq!(hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"], "\"C:/tools/cpit.exe\" session-track");
+        assert_eq!(hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"], "\"C:/tools/umbr.exe\" session-track");
         std::fs::write(dir.join("hooks/register.tsx"), "stale").unwrap();
         write_to(&dir, exe).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("hooks/register.tsx")).unwrap(), FILES[2].1);

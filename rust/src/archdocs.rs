@@ -12,8 +12,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 pub const FOLDER: &str = "docs/architecture";
-const BEGIN: &str = "<!-- cockpit:begin ";
-const END: &str = "<!-- cockpit:end -->";
+const BEGIN: &str = "<!-- umbr:begin ";
+const END: &str = "<!-- umbr:end -->";
+// What pages written before the rename say; still read, and rewritten as above.
+const OLD_BEGIN: &str = "<!-- cockpit:begin ";
+const OLD_END: &str = "<!-- cockpit:end -->";
 const MAX_TYPES: usize = 12;
 const MAX_FIELDS: usize = 8;
 const MAX_METHODS: usize = 5;
@@ -344,14 +347,14 @@ fn parts(page: &str) -> Result<Vec<Part>> {
     let mut open: Option<(String, Vec<&str>)> = None;
     for line in page.split_inclusive('\n') {
         let bare = line.trim_end_matches('\n').trim();
-        if let Some(rest) = bare.strip_prefix(BEGIN) {
+        if let Some(rest) = bare.strip_prefix(BEGIN).or_else(|| bare.strip_prefix(OLD_BEGIN)) {
             if open.is_some() {
                 bail!("a block begins before the one above it ends");
             }
             let name = rest.strip_suffix("-->").ok_or_else(|| anyhow!("a begin marker is not finished"))?.trim().to_string();
             out.push(Part::Text(std::mem::take(&mut text)));
             open = Some((name, Vec::new()));
-        } else if bare == END {
+        } else if bare == END || bare == OLD_END {
             let (name, body) = open.take().ok_or_else(|| anyhow!("an end marker has no begin marker"))?;
             out.push(Part::Block(name, body.join("").trim_end_matches('\n').to_string()));
         } else if let Some((_, body)) = &mut open {
@@ -454,7 +457,7 @@ pub fn plan(root: &Path, map: &RepoMap) -> Result<Vec<Page>> {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|name| name.ends_with(".md") && !drafted.iter().any(|d| &d.file == name))
-        .filter(|name| std::fs::read_to_string(folder.join(name)).is_ok_and(|t| t.contains(BEGIN)))
+        .filter(|name| std::fs::read_to_string(folder.join(name)).is_ok_and(|t| t.contains(BEGIN) || t.contains(OLD_BEGIN)))
         .collect();
     stray.sort();
     for name in stray {
@@ -479,7 +482,7 @@ pub fn write(root: &Path, pages: &[Page]) -> Result<Vec<String>> {
         }
         std::fs::create_dir_all(&folder)?;
         let text = if raw.is_some_and(|t| t.contains("\r\n")) { proposed.replace('\n', "\r\n") } else { proposed.clone() };
-        let partial = folder.join(format!(".cockpit-{}", uuid::Uuid::new_v4().simple()));
+        let partial = folder.join(format!(".umbr-{}", uuid::Uuid::new_v4().simple()));
         std::fs::write(&partial, text)?;
         if let Err(e) = std::fs::rename(&partial, &file) {
             let _ = std::fs::remove_file(&partial);

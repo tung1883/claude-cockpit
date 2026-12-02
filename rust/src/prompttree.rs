@@ -562,7 +562,7 @@ mod tests {
         json!({"type":"user","uuid":uuid,"parentUuid":parent,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":id,"is_error":error,"content":"x"}]}})
     }
     fn tree_of(agent: Agent, lines: &[Value]) -> Tree {
-        let file = std::env::temp_dir().join(format!("cockpit-tree-{}-{}.jsonl", std::process::id(), uuid::Uuid::new_v4().simple()));
+        let file = std::env::temp_dir().join(format!("umbr-tree-{}-{}.jsonl", std::process::id(), uuid::Uuid::new_v4().simple()));
         std::fs::write(&file, lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
         let t = build_family(agent, &[("s".to_string(), file.clone())], "s").unwrap();
         let _ = std::fs::remove_file(file);

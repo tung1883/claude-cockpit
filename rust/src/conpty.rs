@@ -30,7 +30,7 @@ mod imp {
     pub fn init() {
         static ONCE: Once = Once::new();
         ONCE.call_once(|| {
-            if std::env::var_os("CPIT_NO_SIDELOAD").is_some() {
+            if crate::paths::env("NO_SIDELOAD").is_some() {
                 return;
             }
             let _ = load();

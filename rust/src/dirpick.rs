@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn lists_folders_by_prefix_ignoring_case() {
-        let root = std::env::temp_dir().join(format!("cockpit-dirpick-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-dirpick-{}", std::process::id()));
         for d in ["Documents", "docs", "Downloads", ".git"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }

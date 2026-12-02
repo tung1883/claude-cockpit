@@ -12,7 +12,7 @@ In the desktop app: Processes, the page that names the model, the Model tab,
 **Check model**. A page names a model in a comment:
 
 ```
-<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->
+<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->
 ```
 
 From a terminal, to check every reachable state (needs Node and Java 17 or

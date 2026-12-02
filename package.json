@@ -1,12 +1,10 @@
 {
-  "name": "claude-multi-cockpit",
+  "name": "umbr-node",
   "version": "0.1.0",
   "description": "Isolated Claude Code profiles, transcript handoff, and a Claudefy-style status line.",
   "type": "commonjs",
   "bin": {
-    "claude-cockpit": "src/cli.js",
-    "ccockpit": "src/cli.js",
-    "ccpit": "src/cli.js"
+    "umbr-node": "src/cli.js"
   },
   "scripts": {
     "start": "node src/cli.js",

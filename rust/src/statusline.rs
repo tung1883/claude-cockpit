@@ -120,7 +120,7 @@ fn orange_code() -> &'static str {
 fn theme() -> Ansi {
     // Orange stays the identity accent (model, project); everything else
     // gets its own hue so the line reads as a small dashboard, not grey.
-    match std::env::var("CLAUDE_COCKPIT_THEME").unwrap_or_default().as_str() {
+    match crate::paths::env("THEME").map(|v| v.to_string_lossy().into_owned()).unwrap_or_default().as_str() {
         "ocean" => Ansi { reset: "\x1b[0m", gray: "\x1b[90m", cyan: "\x1b[96m", blue: "\x1b[94m", green: "\x1b[92m", yellow: "\x1b[93m", red: "\x1b[91m", magenta: "\x1b[95m", orange: "\x1b[96m" },
         "dracula" => Ansi { reset: "\x1b[0m", gray: "\x1b[90m", cyan: "\x1b[96m", blue: "\x1b[95m", green: "\x1b[92m", yellow: "\x1b[93m", red: "\x1b[91m", magenta: "\x1b[95m", orange: "\x1b[96m" },
         "nord" => Ansi { reset: "\x1b[0m", gray: "\x1b[37m", cyan: "\x1b[96m", blue: "\x1b[94m", green: "\x1b[92m", yellow: "\x1b[93m", red: "\x1b[91m", magenta: "\x1b[95m", orange: "\x1b[96m" },
@@ -147,7 +147,7 @@ fn level<'a>(value: Option<f64>, ansi: &'a Ansi) -> &'a str {
 }
 
 fn tz() -> chrono_tz::Tz {
-    std::env::var("CLAUDE_COCKPIT_TZ").ok().and_then(|s| s.parse().ok()).unwrap_or(chrono_tz::Asia::Bangkok)
+    crate::paths::env("TZ").and_then(|s| s.to_string_lossy().parse().ok()).unwrap_or(chrono_tz::Asia::Bangkok)
 }
 
 /// with_date: the 7-day reset can be days out, so a bare time is ambiguous —

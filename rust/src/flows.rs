@@ -23,7 +23,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const FOLDER: &str = "docs/architecture/flows";
-const RECORD: &str = "<!-- cockpit:flow-reviewed ";
+const RECORD: &str = "<!-- umbr:flow-reviewed ";
+/// What pages reviewed before the rename say; still read.
+const OLD_RECORD: &str = "<!-- cockpit:flow-reviewed ";
 const MAX_BYTES: u64 = 300_000;
 const MAX_LINKS: usize = 80;
 
@@ -415,7 +417,7 @@ fn read_page(file: &Path) -> Result<String> {
 }
 
 fn record_of(text: &str) -> Option<Record> {
-    let line = text.lines().rev().find_map(|l| l.trim().strip_prefix(RECORD))?;
+    let line = text.lines().rev().find_map(|l| l.trim().strip_prefix(RECORD).or_else(|| l.trim().strip_prefix(OLD_RECORD)))?;
     serde_json::from_str(line.strip_suffix("-->")?.trim()).ok()
 }
 
@@ -602,7 +604,7 @@ fn write_any(file: &Path, text: &str, version: Option<&str>) -> Result<()> {
     let body = if old.is_some_and(|t| t.contains("\r\n")) { unix.replace('\n', "\r\n") } else { unix };
     let folder = file.parent().ok_or_else(|| anyhow!("no folder"))?;
     std::fs::create_dir_all(folder)?;
-    let partial = folder.join(format!(".cockpit-{}", uuid::Uuid::new_v4().simple()));
+    let partial = folder.join(format!(".umbr-{}", uuid::Uuid::new_v4().simple()));
     std::fs::write(&partial, body)?;
     if let Err(e) = std::fs::rename(&partial, file) {
         let _ = std::fs::remove_file(&partial);
@@ -627,7 +629,7 @@ pub fn mark_reviewed(root: &Path, name: &str, diagram_hash: &str, seen: &BTreeMa
         bail!("the diagram or its code changed since you looked, so it was not marked reviewed; look again");
     }
     let record = Record { diagrams: flow.diagram_hash.clone(), code: now.into_iter().filter_map(|(k, v)| Some((k, v?))).collect() };
-    let mut lines: Vec<&str> = flow.text.lines().filter(|l| !l.trim().starts_with(RECORD)).collect();
+    let mut lines: Vec<&str> = flow.text.lines().filter(|l| !l.trim().starts_with(RECORD) && !l.trim().starts_with(OLD_RECORD)).collect();
     while lines.last().is_some_and(|l| l.trim().is_empty()) {
         lines.pop();
     }
@@ -661,7 +663,7 @@ pub fn create(root: &Path, name: &str, kind: Kind) -> Result<String> {
 /// Where people placed the states of a page's diagrams, kept in the
 /// repository so everyone sees them as placed. The diagrams' meaning is in the
 /// page; this is only how umbr draws them.
-pub const LAYOUT_FILE: &str = ".cockpit/layout.json";
+pub const LAYOUT_FILE: &str = ".umbr/layout.json";
 const MAX_PLACED: usize = 400;
 
 /// Each box's top-left corner, by id.
@@ -678,7 +680,8 @@ struct LayoutFile {
 }
 
 fn layout_path(root: &Path) -> Result<PathBuf> {
-    let dir = root.join(".cockpit");
+    crate::paths::adopt_project_dir(root);
+    let dir = root.join(".umbr");
     if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
         bail!("{} is not a plain folder", dir.display());
     }
@@ -743,7 +746,7 @@ pub fn agent_prompt(flow: &Flow) -> String {
          - Above each transition or message, add a line `%% code: path/from/repo/root.rs#item` naming the code that does it \
          (item is a function, type or Type::method, in Rust, Python, Java, Go, C, C++ or Zig; leave `#item` out for other languages). If no single place in the code does a step, leave the line out; do not guess.\n\
          - Describe what the code does, including failure paths, not what it should do. If something looks wrong, say so to me instead of drawing it as intended.\n\
-         - Keep any text a person wrote. Do not add or change the `cockpit:flow-reviewed` comment: only a person marks a page reviewed.",
+         - Keep any text a person wrote. Do not add or change the `umbr:flow-reviewed` comment: only a person marks a page reviewed.",
         flow.path
     )
 }

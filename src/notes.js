@@ -1,7 +1,7 @@
 'use strict';
 // Per-project TODO.md / PLAN.md, auto-created and .gitignore'd, mirrored into
 // one global master TODO.md / PLAN.md so every project's notes show up in one
-// place. Sync is bidirectional and live while a cockpit-launched Claude
+// place. Sync is bidirectional and live while a umbr-launched Claude
 // session is running: editing either the project file or the project's
 // section in the master file propagates to the other side.
 //
@@ -17,24 +17,25 @@ const paths = require('./paths');
 
 const FILES = { todo: 'TODO.md', plan: 'PLAN.md' };
 const SKELETON = { todo: '# TODO\n\n', plan: '# PLAN\n\n' };
-const GITIGNORE_MARKER = '# ccpit';
+const GITIGNORE_MARKER = '# umbr';
+const OLD_GITIGNORE_MARKER = '# ccpit'; // what a block made before the rename starts with
 const DEBOUNCE_MS = 300;
 
 function enabled() {
-  return process.env.CLAUDE_COCKPIT_NOTES !== '0';
+  return (process.env.UMBR_NOTES ?? process.env.CLAUDE_COCKPIT_NOTES) !== '0';
 }
 
 // Breadcrumb trail for tracking down a freeze: enable with
-// CLAUDE_COCKPIT_NOTES_DEBUG=1, then check the tail of the log after a hang —
+// UMBR_NOTES_DEBUG=1, then check the tail of the log after a hang —
 // the last line printed is the call that never returned.
 function debugLog(msg) {
-  if (!process.env.CLAUDE_COCKPIT_NOTES_DEBUG) return;
+  if (!(process.env.UMBR_NOTES_DEBUG || process.env.CLAUDE_COCKPIT_NOTES_DEBUG)) return;
   try { fs.appendFileSync(path.join(paths.root, 'notes-debug.log'), `${new Date().toISOString()} ${msg}\n`); }
   catch { /* logging must never be the thing that breaks */ }
 }
 
 function notesDir() {
-  return process.env.CLAUDE_COCKPIT_NOTES_DIR || paths.root;
+  return process.env.UMBR_NOTES_DIR || process.env.CLAUDE_COCKPIT_NOTES_DIR || paths.root;
 }
 
 function masterPaths() {
@@ -117,7 +118,7 @@ function ensureGitignore(root) {
   try {
     const file = path.join(root, '.gitignore');
     const existing = readSafe(file);
-    if (existing.includes(GITIGNORE_MARKER)) return;
+    if (existing.includes(GITIGNORE_MARKER) || existing.includes(OLD_GITIGNORE_MARKER)) return;
     const block = `${GITIGNORE_MARKER}\n${FILES.todo}\n${FILES.plan}\n`;
     const sep = existing && !existing.endsWith('\n') ? '\n' : '';
     fs.writeFileSync(file, existing ? `${existing}${sep}\n${block}` : block);
@@ -158,7 +159,7 @@ function ensureProjectNotes(root) {
 
 // --- Master file section format -------------------------------------------
 // ## <project name>
-// <!-- ccpit:path=<absolute project path> -->
+// <!-- umbr:path=<absolute project path> -->
 // <body>
 //
 // The marker is the real key (a directory can be renamed/moved and matching
@@ -167,7 +168,7 @@ function ensureProjectNotes(root) {
 // section boundary when a marker immediately follows it, so a project's own
 // "## something" inside its body text does not get mistaken for one.
 
-const MARKER_RE = /<!-- ccpit:path=(.*?) -->/g;
+const MARKER_RE = /<!-- (?:umbr|ccpit):path=(.*?) -->/g;
 
 function findSections(content) {
   const markers = [];
@@ -201,7 +202,7 @@ function getSectionBody(content, key) {
 }
 
 function upsertSection(content, key, name, body) {
-  const block = `## ${name}\n<!-- ccpit:path=${key} -->\n${body.trim()}\n`;
+  const block = `## ${name}\n<!-- umbr:path=${key} -->\n${body.trim()}\n`;
   const sections = findSections(content);
   const existing = sections.find(s => s.key === key);
   if (existing) return `${content.slice(0, existing.start)}${block}${content.slice(existing.end)}`;
@@ -210,7 +211,7 @@ function upsertSection(content, key, name, body) {
 }
 
 // --- Sync session ------------------------------------------------------
-// One instance per cockpit-launched Claude session. Reconciles once
+// One instance per umbr-launched Claude session. Reconciles once
 // immediately (catches edits made while nothing was watching), then watches
 // both sides live until stop() is called.
 function createSession(root) {

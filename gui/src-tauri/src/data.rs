@@ -102,13 +102,47 @@ pub fn add_account(name: &str, kind: &str, use_existing: bool) -> Result<()> {
     Ok(())
 }
 
+/// What the other account holds of a session, when it holds one.
+#[derive(Serialize)]
+pub struct Compared {
+    /// "same", "older", "newer", "diverged" or "unrelated": how the one there
+    /// compares with this.
+    relation: &'static str,
+    text: String,
+}
+
+pub fn handoff_compare(from: &str, to: &str, id: &str) -> Result<Option<Compared>> {
+    use umbr::handoff::Relation;
+    Ok(umbr::handoff::compare(from, to, id)?.map(|e| Compared {
+        relation: match e.relation {
+            Relation::Same => "same",
+            Relation::SourceNewer { .. } => "older",
+            Relation::TargetNewer { .. } => "newer",
+            Relation::Diverged { .. } => "diverged",
+            Relation::Unrelated => "unrelated",
+        },
+        text: e.describe(to),
+    }))
+}
+
+/// What to do about a session the account has already: "replace", "new", or
+/// anything else to refuse.
+pub fn conflict_of(name: &str) -> umbr::handoff::Conflict {
+    match name {
+        "replace" => umbr::handoff::Conflict::Replace,
+        "new" => umbr::handoff::Conflict::CopyAsNew,
+        _ => umbr::handoff::Conflict::Refuse,
+    }
+}
+
 /// Copies a session to another account, for resuming there. Returns how many
-/// thinking blocks had to be left out.
-pub fn copy_session(from: &str, to: &str, id: &str) -> Result<usize> {
+/// thinking blocks had to be left out, and the id the copy has.
+pub fn copy_session(from: &str, to: &str, id: &str, conflict: &str) -> Result<(usize, String)> {
     if !agent::of(from).can_hand_off() || !agent::of(to).can_hand_off() {
         return Err(anyhow!("handing off is only available between Claude Code accounts"));
     }
-    Ok(umbr::handoff::copy_session(from, to, id)?.stripped)
+    let copied = umbr::handoff::copy_session_with(from, to, id, conflict_of(conflict))?;
+    Ok((copied.stripped, copied.id.clone()))
 }
 
 #[derive(Serialize)]

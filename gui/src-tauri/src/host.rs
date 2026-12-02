@@ -354,7 +354,10 @@ impl Host {
             return false;
         }
         let at_limit = self.panes.get(&key).is_some_and(|p| {
-            p.agent.is_some_and(|a| a.can_hand_off()) && p.current_session().is_some() && quota::load(&p.account).and_then(|q| quota::limit(&q)).is_some()
+            // The statusline reading can be older than the turn that hit the
+            // limit, so what the pane printed counts too.
+            let screen = p.parser.lock().ok().map(|p| p.screen().contents());
+            p.agent.is_some_and(|a| a.can_hand_off()) && p.current_session().is_some() && quota::ended_at_limit(&p.account, screen.as_deref())
         });
         if at_limit {
             if let Some(pane) = self.panes.get_mut(&key) {
@@ -660,7 +663,7 @@ pub fn open(app: &AppHandle, shared: &Shared, spec: OpenSpec) -> Result<PaneInfo
 
 /// Moves a pane's session to another account: copies it, starts it there, and
 /// only then ends the old pane.
-pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key: u32, cols: u16, rows: u16) -> Result<(PaneInfo, usize)> {
+pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key: u32, cols: u16, rows: u16, conflict: &str) -> Result<(PaneInfo, usize)> {
     let (from, id, mut spec, fallback) = {
         let host = shared.lock().map_err(|_| anyhow!("the pane list is unavailable"))?;
         let pane = host.panes.get(&key).ok_or_else(|| anyhow!("that pane is gone"))?;
@@ -673,8 +676,16 @@ pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key:
         let fallback = pane.worktree.as_ref().map_or_else(|| pane.project.clone(), |w| w.path.clone());
         (pane.account.clone(), id, spec, fallback)
     };
-    let copied = handoff::copy_session(&from, &to, &id)?;
-    let copy = copied.target.clone();
+    // "use": the account's own copy is the same, so it is used as it is.
+    let copied = if conflict == "use" { None } else { Some(handoff::copy_session_with(&from, &to, &id, crate::data::conflict_of(conflict))?) };
+    let (copy, id, stripped) = match &copied {
+        Some(c) => (c.target.clone(), c.id.clone(), c.stripped),
+        None => (
+            umbr::session::find_in_profile_dir(&umbr::paths::profile_dir(&to), &id).ok_or_else(|| anyhow!("that session is no longer in {to}"))?,
+            id,
+            0,
+        ),
+    };
     // Claude finds a session by the folder it started in.
     let dir = sessions::started_folder(&copy)
         .map(|d| PathBuf::from(d.replace('/', std::path::MAIN_SEPARATOR_STR)))
@@ -686,12 +697,14 @@ pub fn hand_off(app: &AppHandle, shared: &Shared, key: u32, to: String, new_key:
             if let Ok(mut host) = shared.lock() {
                 host.panes.remove(&key);
             }
-            Ok((info, copied.stripped))
+            Ok((info, stripped))
         }
         Err(e) => {
             // Left behind, the copy would block the next attempt, and leave
             // the other account holding part of a session.
-            copied.undo();
+            if let Some(copied) = copied {
+                copied.undo();
+            }
             Err(e)
         }
     }

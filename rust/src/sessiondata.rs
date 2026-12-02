@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_cut_copy_takes_only_what_it_names_and_a_whole_one_everything() {
-        let account = std::env::temp_dir().join(format!("cockpit-data-{}", std::process::id()));
+        let account = std::env::temp_dir().join(format!("umbr-data-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&account);
         let project = account.join("projects").join("p");
         let from = project.join("old.jsonl");
@@ -325,7 +325,7 @@ mod tests {
 
     #[test]
     fn a_copy_that_fails_or_is_undone_leaves_only_what_was_there() {
-        let root = std::env::temp_dir().join(format!("cockpit-undo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let from = root.join("a/projects/p/s.jsonl");
         let to = root.join("b/projects/p/s.jsonl");

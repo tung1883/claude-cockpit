@@ -1,5 +1,5 @@
 //! Rules about how the software should behave, in the repository's
-//! `.cockpit/rules.json`: what a person says must hold, the code it is about,
+//! `.umbr/rules.json`: what a person says must hold, the code it is about,
 //! and optionally a command that tests it.
 //!
 //! Two things are tracked, without AI. Whether the linked code changed since a
@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-pub const RULES_FILE: &str = ".cockpit/rules.json";
+pub const RULES_FILE: &str = ".umbr/rules.json";
 const MAX_LINKS: usize = 30;
 const MAX_TEXT: usize = 600;
 const MAX_COMMAND: usize = 1000;
@@ -115,6 +115,7 @@ fn check(rule: &Rule) -> Result<()> {
 }
 
 fn rules_path(root: &Path) -> Result<PathBuf> {
+    crate::paths::adopt_project_dir(root);
     let mut at = root.to_path_buf();
     for part in RULES_FILE.split('/') {
         at.push(part);
@@ -312,7 +313,7 @@ struct Local {
 /// umbr's data folder; tests never touch the real one.
 pub(crate) fn data_root() -> PathBuf {
     if cfg!(test) {
-        std::env::temp_dir().join(format!("cockpit-rules-data-{}", std::process::id()))
+        std::env::temp_dir().join(format!("umbr-rules-data-{}", std::process::id()))
     } else {
         crate::paths::root()
     }

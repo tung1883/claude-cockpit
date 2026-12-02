@@ -3,7 +3,7 @@ use crate::repomap::scan;
 use std::path::PathBuf;
 
 fn repo(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("cockpit-docs-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("umbr-docs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (path, text) in [
         ("Cargo.toml", "[package]\nname = \"k\"\n"),
@@ -67,7 +67,7 @@ fn damaged_stray_and_meanwhile_changed_pages_are_left_alone() {
     write(&root, &planned(&root)).unwrap();
     let page = root.join("docs/architecture/packages.md");
     let good = std::fs::read_to_string(&page).unwrap();
-    for damaged in [good.replace(END, ""), format!("{END}\n{good}"), good.replacen(END, "<!-- cockpit:begin x -->", 1)] {
+    for damaged in [good.replace(END, ""), format!("{END}\n{good}"), good.replacen(END, "<!-- umbr:begin x -->", 1)] {
         std::fs::write(&page, &damaged).unwrap();
         let now = planned(&root);
         assert_eq!(status(&now, "packages.md").status, Status::Broken);
@@ -82,7 +82,7 @@ fn damaged_stray_and_meanwhile_changed_pages_are_left_alone() {
     assert_eq!(std::fs::read_to_string(&page).unwrap(), "typed just now");
     // A page without markers gains them below what is there.
     let now = planned(&root);
-    assert!(status(&now, "packages.md").proposed.as_ref().unwrap().starts_with("typed just now\n\n<!-- cockpit:begin packages -->"));
+    assert!(status(&now, "packages.md").proposed.as_ref().unwrap().starts_with("typed just now\n\n<!-- umbr:begin packages -->"));
     std::fs::write(root.join("docs/architecture/old-area.md"), &good).unwrap();
     std::fs::write(root.join("docs/architecture/mine.md"), "just notes").unwrap();
     let now = planned(&root);
@@ -100,4 +100,11 @@ fn types_are_written_the_way_mermaid_takes_them() {
         assert_eq!(mermaid_type(rust), mermaid, "{rust}");
     }
     assert_eq!((slug("Sessions and transcripts"), slug("(top)"), slug("***")), ("sessions-and-transcripts".to_string(), "top".to_string(), "area".to_string()));
+}
+
+#[test]
+fn blocks_marked_before_the_rename_are_still_read() {
+    let page = "intro\n<!-- cockpit:begin a -->\nbody\n<!-- cockpit:end -->\nmid\n<!-- umbr:begin b -->\nmore\n<!-- umbr:end -->\n";
+    let found: Vec<(String, String)> = parts(page).unwrap().into_iter().filter_map(|p| if let Part::Block(n, b) = p { Some((n, b)) } else { None }).collect();
+    assert_eq!(found, [("a".to_string(), "body".to_string()), ("b".to_string(), "more".to_string())]);
 }

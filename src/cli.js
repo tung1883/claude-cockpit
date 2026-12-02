@@ -17,8 +17,7 @@ function usage() {
   console.log(`${banner()}
 
 ${c.bold('Usage')}
-  ${c.orange('claude-cockpit')}            Open the interactive cockpit (master command)
-  ${c.orange('ccpit')}                     Short alias for the same thing
+  ${c.orange('umbr-node')}       Open the main screen (master command)
 
 ${c.bold('Commands')}
   add <name>                    Create an isolated account profile
@@ -31,10 +30,10 @@ ${c.bold('Commands')}
   run <name> [claude args...]   Run Claude using that profile
   sessions [name|--all]         Show transcripts for a profile
   handoff <id> <from> <to>      Copy a transcript to another profile
-  install-statusline <name>     Install the cockpit statusline into a profile
+  install-statusline <name>     Install the umbr statusline into a profile
   statusline                    Read Claude status JSON from stdin
 
-${c.bold('Inside the cockpit')}
+${c.bold('Inside the main screen')}
   ${c.dim('↑/↓ or k/j')} move   ${c.dim('Enter')} launch   ${c.dim('a')} add   ${c.dim('i')} import login   ${c.dim('r')} refresh   ${c.dim('q / Esc')} quit
   When you exit Claude (${c.dim('/exit')} or Ctrl+C twice) you land back on this menu.`);
 }
@@ -69,7 +68,7 @@ function installStatusline(name, { quiet = false, onlyIfMissing = false } = {}) 
   return true;
 }
 
-// Create a profile and wire up the cockpit statusline in one step, so a new
+// Create a profile and wire up the umbr statusline in one step, so a new
 // account never sits there silently missing stats.
 function createAccount(name) {
   const profile = addProfile(name);
@@ -189,7 +188,7 @@ function importProfile(name, source) {
   invalidateInspection(profile.name);
   console.log(color.green(`Imported '${src}' into profile '${profile.name}'.`));
   console.log(color.dim('Close any running Claude Code first if the copy looks incomplete, then re-run.'));
-  console.log(`Launch it with: ${color.orange('ccpit ' + profile.name)}`);
+  console.log(`Launch it with: ${color.orange('umbr-node ' + profile.name)}`);
 }
 
 function sessionFiles(profile) {
@@ -246,7 +245,7 @@ function dashboard() {
   const profiles = listProfiles();
   console.log(`${banner()}\n`);
   if (!profiles.length) {
-    console.log(`No profiles yet. Create one with: ${color.orange('claude-cockpit add personal')}`);
+    console.log(`No profiles yet. Create one with: ${color.orange('umbr-node add personal')}`);
     return;
   }
   for (const profile of profiles) {
@@ -258,7 +257,7 @@ function dashboard() {
       `${color.dim(latest)}`,
     );
   }
-  console.log(`\n${color.dim('Commands: claude-cockpit | sessions <profile> | handoff <id> <from> <to>')}`);
+  console.log(`\n${color.dim('Commands: umbr-node | sessions <profile> | handoff <id> <from> <to>')}`);
 }
 
 function showSessions(name) {
@@ -280,7 +279,7 @@ function showSessions(name) {
 
 // Session counts require walking each profile's projects tree. accountLines is
 // rebuilt on every keystroke, so cache the result and only rescan when the
-// cockpit loop clears it (a new menu iteration or an explicit refresh).
+// umbr loop clears it (a new menu iteration or an explicit refresh).
 let statCache = new Map();
 function invalidateStats() { statCache = new Map(); }
 function accountStat(name) {
@@ -355,7 +354,7 @@ function hintGrid(rows, cell = 16) {
 // Returned by promptLine when the user asks to go back (`<-` or Esc).
 const BACK = Symbol('back');
 
-// Raw mode + flowing stdin persist for the whole interactive cockpit session
+// Raw mode + flowing stdin persist for the whole interactive umbr session
 // — only the keypress LISTENER changes as screens come and go. Toggling
 // setRawMode/pause/resume on every single screen transition (which every
 // screen used to do independently) is what would silently stop stdin from
@@ -1011,8 +1010,8 @@ function ask(question) {
 }
 
 // The master command. Loops: pick account -> run Claude -> back to the menu on exit.
-async function cockpit(args = []) {
-  if (args[0]) return launch(args[0], args.slice(1));           // `claude-cockpit <profile> [args]`
+async function mainScreen(args = []) {
+  if (args[0]) return launch(args[0], args.slice(1));           // `umbr-node <profile> [args]`
   if (!process.stdin.isTTY || !process.stdout.isTTY) return dashboard();
 
   enterAlt(); // fixed page: screens repaint in place, terminal never scrolls
@@ -1264,7 +1263,7 @@ function claudeTarget() {
 // Open a file in the user's editor ($VISUAL / $EDITOR, else notepad/nano) and
 // resolve once it's closed. Handles a multi-word editor command like "code
 // --wait". SIGINT is ignored here the same way it is around a Claude launch,
-// so Ctrl+C inside the editor doesn't take the cockpit down with it.
+// so Ctrl+C inside the editor doesn't take the main screen down with it.
 function openInEditor(file) {
   return new Promise(resolve => {
     resetStdin();
@@ -1289,7 +1288,7 @@ function openInEditor(file) {
 }
 
 // Spawn Claude with the profile's isolated config dir.
-// interactive:true resolves when Claude exits (so the cockpit menu can resume);
+// interactive:true resolves when Claude exits (so the main screen menu can resume);
 // otherwise the process exits with Claude's code.
 function launch(profile, args, { interactive = false } = {}) {
   return new Promise(resolve => {
@@ -1316,7 +1315,7 @@ function launch(profile, args, { interactive = false } = {}) {
       shell: target.shell,
     });
     // Ctrl+C is delivered to the whole console group. Let Claude own it while it
-    // runs — ignore it here so the cockpit survives and shows the menu again.
+    // runs — ignore it here so the main screen survives and shows the menu again.
     const ignore = () => {};
     process.on('SIGINT', ignore);
     process.on('SIGBREAK', ignore);
@@ -1347,10 +1346,10 @@ function launch(profile, args, { interactive = false } = {}) {
 async function main(argv) {
   const [command, ...args] = argv;
   try {
-    if (!command) return await cockpit();
+    if (!command) return await mainScreen();
     if (command === '--help' || command === '-h' || command === 'help') return usage();
     if (command === 'dashboard' || command === 'accounts') return dashboard();
-    if (command === 'open' || command === 'start') return await cockpit(args);
+    if (command === 'open' || command === 'start') return await mainScreen(args);
     if (command === 'add') { const p = createAccount(args[0]); console.log(`Created profile '${p.name}' at ${paths.profileDir(p.name)}`); return; }
     if (command === 'import') return importProfile(args[0], args[1]);
     if (command === 'sync') { const [fromP, toP, what] = args; return syncProfiles(fromP, toP, what || 'all'); }
@@ -1370,7 +1369,7 @@ async function main(argv) {
     }
     if (command === 'delete' || command === 'rm') {
       const target = getProfile(args[0]);
-      if (args[1] !== '--yes' && args[1] !== '-y') throw new Error(`Pass --yes to confirm: claude-cockpit delete ${target.name} --yes`);
+      if (args[1] !== '--yes' && args[1] !== '-y') throw new Error(`Pass --yes to confirm: umbr-node delete ${target.name} --yes`);
       const result = removeProfile(target.name);
       console.log(`Deleted profile '${result.name}' and ${result.dir}`);
       return;
@@ -1379,14 +1378,14 @@ async function main(argv) {
     if (command === 'sessions') return showSessions(args[0]);
     if (command === 'install-statusline') return installStatusline(args[0]);
     if (command === 'login' || command === 'run') { const p = getProfile(args.shift()); return await launch(p.name, command === 'login' ? [] : args); }
-    if (command === 'handoff') { const [session, from, to] = args; getProfile(from); getProfile(to); const result = copySession(from, to, session); console.log(`Copied session ${session} to '${to}'. Run: claude-cockpit run ${to} --resume ${session}`); return result; }
+    if (command === 'handoff') { const [session, from, to] = args; getProfile(from); getProfile(to); const result = copySession(from, to, session); console.log(`Copied session ${session} to '${to}'. Run: umbr run ${to} --resume ${session}`); return result; }
     if (command === 'statusline') return require('./statusline').main();
-    // Unknown first arg is treated as a profile name: `claude-cockpit work`
+    // Unknown first arg is treated as a profile name: `umbr-node work`
     getProfile(command);
-    return await cockpit([command, ...args]);
+    return await mainScreen([command, ...args]);
   } catch (error) { leaveAlt(); console.error(color.red(`Error: ${error.message}`)); process.exitCode = 1; }
 }
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { profileOverview, itemDetail, syncProfiles, profileInventory, inspect, editFile, chooseFromList, pickProfile, cockpit };
+module.exports = { profileOverview, itemDetail, syncProfiles, profileInventory, inspect, editFile, chooseFromList, pickProfile, umbr };

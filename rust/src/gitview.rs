@@ -506,7 +506,7 @@ mod tests {
     /// any command here let it.
     #[test]
     fn a_repository_with_conflicting_branches_is_described() {
-        let root = std::env::temp_dir().join(format!("cockpit-gitview-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-gitview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let sh = |dir: &Path, args: &[&str]| {
@@ -555,11 +555,11 @@ mod tests {
         assert_eq!((new[0].path.as_str(), new[0].added, new[0].untracked), ("new file.txt", Some(2), true));
         assert!(diff(&repo, "wt:1", "new file.txt").unwrap().contains("+y"));
         // A path that is not part of the change is not read from disk.
-        std::fs::write(root.join("../cockpit-gitview-secret.txt"), "secret").unwrap();
-        assert!(!diff(&repo, "wt:1", "../../cockpit-gitview-secret.txt").unwrap_or_default().contains("secret"));
+        std::fs::write(root.join("../umbr-gitview-secret.txt"), "secret").unwrap();
+        assert!(!diff(&repo, "wt:1", "../../umbr-gitview-secret.txt").unwrap_or_default().contains("secret"));
         assert!(diff(&repo, "--output=x", "f.txt").is_err());
         assert!(!marker.exists(), "the repository's configuration ran a program");
-        let _ = std::fs::remove_file(root.join("../cockpit-gitview-secret.txt"));
+        let _ = std::fs::remove_file(root.join("../umbr-gitview-secret.txt"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

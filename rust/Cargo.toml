@@ -23,6 +23,11 @@ path = "src/main.rs"
 name = "umbr-dev"
 path = "src/main.rs"
 
+# What tests/split_e2e.rs starts in place of Claude Code.
+[[example]]
+name = "fake_claude"
+path = "tests/support/fake_claude.rs"
+
 [dependencies]
 crossterm = "0.28"
 serde = { version = "1", features = ["derive"] }

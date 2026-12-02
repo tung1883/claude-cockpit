@@ -11,8 +11,14 @@ stateDiagram-v2
     checking --> refused : session not in its account
     %% code: rust/src/handoff.rs#Lock::take
     checking --> refused : another hand-off is under way
-    %% code: rust/src/handoff.rs#copy_between
-    checking --> refused : target already has it
+    %% code: rust/src/handoff.rs#compare
+    checking --> asking : target already has it
+    %% code: rust/src/lib.rs#copy_asking
+    asking --> refused : cancelled
+    %% code: rust/src/lib.rs#copy_asking
+    asking --> starting : same session, used as it is
+    %% code: rust/src/handoff.rs#Backed::move_aside
+    asking --> copying : replace (what was there is moved aside) or copy as new
     %% code: rust/src/handoff.rs#copy_between
     checking --> copying : session found
     %% code: rust/src/sessiondata.rs#bring_along
@@ -27,6 +33,11 @@ stateDiagram-v2
     refused --> [*]
     handed_off --> [*]
 ```
+
+When the target has the session already, how the two compare (same, older,
+newer, diverged) is shown and the person chooses: cancel, copy it under a new
+id, or replace it. A replaced session is moved aside and put back if the
+hand-off is undone; it is deleted once the new pane has started.
 
 Undoing removes only what this hand-off made: what the other account held
 before stays, though a file it already had under the same name (a file-history
@@ -57,7 +68,7 @@ sequenceDiagram
     Note over core,data: Thinking blocks are removed from copied transcripts
 ```
 
-<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->
+<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->
 
 The model is in `docs/models/handoff.qnt`. Its `unlocked` version, how the
 hand-off was without the lock, fails; `docs/models/README.md` says how to see

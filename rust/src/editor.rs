@@ -290,7 +290,7 @@ pub fn edit_file(file: &Path, profiles: &[Profile], mark: i64, title: Option<&st
         if key.ctrl && key.code == KeyCode::Char('c') {
             // Matches the footer's own promise ("Ctrl+C quit without saving")
             // — discard the buffer and return to whatever opened the editor,
-            // not exit the whole cockpit.
+            // not exit the whole umbr.
             ui::show_cursor();
             return Ok(());
         }

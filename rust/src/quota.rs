@@ -1,5 +1,5 @@
 // Cache of the last quota reading seen by the statusline hook, so the
-// cockpit can make an auto-handoff decision after Claude exits without
+// umbr can make an auto-handoff decision after Claude exits without
 // having watched its live output (stdio is inherited straight through to
 // the terminal while Claude runs — see launch::launch).
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ pub struct Quota {
 }
 
 fn cache_file(config_dir: &Path) -> std::path::PathBuf {
-    config_dir.join(".cockpit-quota.json")
+    config_dir.join(".umbr-quota.json")
 }
 
 /// Best-effort write, called on every statusline render. Never fails the
@@ -32,7 +32,7 @@ pub fn load(profile: &str) -> Option<Quota> {
         crate::agent::Agent::Codex => return crate::agent_data::codex_usage(&crate::agent::home(profile)),
         crate::agent::Agent::Pi => return None,
     }
-    let text = std::fs::read_to_string(cache_file(&crate::paths::profile_dir(profile))).ok()?;
+    let text = std::fs::read_to_string(crate::paths::existing(&crate::paths::profile_dir(profile), ".umbr-quota.json", &[".cockpit-quota.json"])).ok()?;
     serde_json::from_str(&text).ok()
 }
 
@@ -70,6 +70,22 @@ pub fn limit(q: &Quota) -> Option<u64> {
 
 pub fn is_exhausted(quota: &Quota) -> bool {
     limit(quota).is_some()
+}
+
+/// What Claude Code prints when a turn is refused for the account's usage.
+const LIMIT_TEXT: &[&str] = &["usage limit reached", "limit reached", "hit your limit", "reached your usage limit"];
+
+/// Whether `text` (a pane's last screen) says the account ran out.
+pub fn says_limit(text: &str) -> bool {
+    let text = text.to_lowercase();
+    LIMIT_TEXT.iter().any(|t| text.contains(t))
+}
+
+/// Whether a session that just ended did so at its account's limit. The
+/// statusline's reading is only as new as its last render, which is often
+/// before the turn that hit the limit, so the screen's own words count too.
+pub fn ended_at_limit(profile: &str, screen_text: Option<&str>) -> bool {
+    load(profile).is_some_and(|q| is_exhausted(&q)) || screen_text.is_some_and(says_limit)
 }
 
 /// Highest of the two usage percentages, for ranking candidate profiles.
@@ -158,6 +174,13 @@ mod tests {
         let both = Quota { seven_pct: Some(99.0), seven_resets_at: Some(now + 900.0), ..q(97.0, Some(now + 60.0), 0.0) };
         assert_eq!(limit_at(&both, now), Some(1_000_900));
         assert_eq!(live_pct(Some(80.0), Some(now - 1.0), now), 0.0);
+    }
+
+    #[test]
+    fn the_screen_can_say_the_account_ran_out() {
+        assert!(says_limit("Claude usage limit reached. Your limit will reset at 3pm"));
+        assert!(says_limit("5-hour limit reached ∙ resets 3pm"));
+        assert!(!says_limit("all done, goodbye"));
     }
 
     #[test]

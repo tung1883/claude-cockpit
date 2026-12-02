@@ -96,6 +96,13 @@ pub fn drawn<T: HasMeta>(items: &[T]) -> Vec<usize> {
     items.iter().enumerate().filter(|(_, p)| p.meta().mode == Mode::Small).map(|(i, _)| i).collect()
 }
 
+/// The panes that have a number, in order: every one that is not hidden. With
+/// none full these are the drawn panes; with one full, the others keep their
+/// numbers so a number can bring another one up.
+pub fn numbered<T: HasMeta>(items: &[T]) -> Vec<usize> {
+    items.iter().enumerate().filter(|(_, p)| p.meta().mode != Mode::Hidden).map(|(i, _)| i).collect()
+}
+
 fn next_clock<T: HasMeta>(items: &[T]) -> u64 {
     items.iter().map(|p| p.meta().last_focus).max().unwrap_or(0) + 1
 }
@@ -349,6 +356,8 @@ pub fn render_sidebar<T: HasMeta>(
     let top = format!("┌─{}{}┐", fit(&title, tl), "─".repeat(width.saturating_sub(3 + tl)));
     let mut out = vec![frame(&top)];
 
+    // The number that picks a drawn pane (Alt+1..9).
+    let order = numbered(items);
     let view = height.saturating_sub(3).max(1);
     let ci = rows.iter().position(|r| r.key() == cursor).unwrap_or(0);
     if ci < *scroll {
@@ -401,7 +410,8 @@ pub fn render_sidebar<T: HasMeta>(
                             .filter(|t| t.chars().count() >= 4)
                             .unwrap_or_default();
                         let used = 4 + 1 + 1 + title.chars().count() + tag.chars().count();
-                        let mut s = format!("    {} {}{}", mode_glyph(m.mode), title_styled, color::cyan(&tag));
+                        let number = order.iter().position(|i| i == idx).filter(|n| *n < 9).map_or("  ".to_string(), |n| color::dim(&format!("{}.", n + 1)));
+                        let mut s = format!(" {number} {} {}{}", mode_glyph(m.mode), title_styled, color::cyan(&tag));
                         if let Some((t, paint)) = badge {
                             let gap = inner.saturating_sub(1 + used + t.chars().count());
                             s.push_str(&" ".repeat(gap));
@@ -539,10 +549,10 @@ mod tests {
     #[test]
     fn tree_groups_by_profile_then_project_in_first_seen_order_and_folds() {
         let v = vec![
-            pane(1, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, 1),
+            pane(1, "main", "C:/w/umbr", Mode::Small, Status::Unknown, 1),
             pane(2, "work", "C:/w/api", Mode::Hidden, Status::Unknown, 1),
             pane(3, "main", "C:/w/site", Mode::Small, Status::Unknown, 1),
-            pane(4, "main", "C:/w/cockpit", Mode::Hidden, Status::Unknown, 1),
+            pane(4, "main", "C:/w/umbr", Mode::Hidden, Status::Unknown, 1),
         ];
         let kinds: Vec<String> = build_tree(&v, &HashSet::new())
             .iter()
@@ -552,7 +562,7 @@ mod tests {
                 TreeRow::Pane { idx, .. } => format!("P {idx}"),
             })
             .collect();
-        assert_eq!(kinds, vec!["R main 3", "J cockpit 2", "P 0", "P 3", "J site 1", "P 2", "R work 1", "J api 1", "P 1"]);
+        assert_eq!(kinds, vec!["R main 3", "J umbr 2", "P 0", "P 3", "J site 1", "P 2", "R work 1", "J api 1", "P 1"]);
 
         let mut folded = HashSet::new();
         folded.insert("r:main".to_string());
@@ -564,7 +574,7 @@ mod tests {
 
     #[test]
     fn rendered_sidebar_has_exact_size_and_scrolls_to_the_cursor() {
-        let v: Vec<PaneMeta> = (1..=12).map(|i| pane(i, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, i)).collect();
+        let v: Vec<PaneMeta> = (1..=12).map(|i| pane(i, "main", "C:/w/umbr", Mode::Small, Status::Unknown, i)).collect();
         let rows = build_tree(&v, &HashSet::new());
         let mut scroll = 0usize;
         let last = rows.last().unwrap().key().to_string();
@@ -576,11 +586,11 @@ mod tests {
 
     #[test]
     fn a_worktree_pane_shows_its_name_after_the_title_when_there_is_room() {
-        let mut v = vec![pane(1, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, 1), pane(2, "main", "C:/w/cockpit", Mode::Small, Status::Done, 2)];
+        let mut v = vec![pane(1, "main", "C:/w/umbr", Mode::Small, Status::Unknown, 1), pane(2, "main", "C:/w/umbr", Mode::Small, Status::Done, 2)];
         v[1].worktree = Some(WorktreeInfo {
             name: "fix".into(),
-            path: PathBuf::from("C:/w/cockpit/.claude/worktrees/fix"),
-            repo: PathBuf::from("C:/w/cockpit"),
+            path: PathBuf::from("C:/w/umbr/.claude/worktrees/fix"),
+            repo: PathBuf::from("C:/w/umbr"),
             branch: "worktree-fix".into(),
             base: "HEAD".into(),
         });
@@ -594,5 +604,41 @@ mod tests {
         let narrow = render_sidebar(&v, &rows, &HashSet::new(), "", &mut 0usize, false, 0, 22, 10);
         assert!(!line(&narrow, "claude 2").contains("wt:"));
         assert!(narrow.iter().all(|l| layout::vis_len(l) == 22));
+    }
+
+    #[test]
+    fn panes_are_numbered_in_order_and_a_full_pane_keeps_the_others_numbers() {
+        let mut v = vec![
+            pane(1, "a", "p", Mode::Small, Status::Unknown, 1),
+            pane(2, "a", "p", Mode::Hidden, Status::Unknown, 2),
+            pane(3, "b", "p", Mode::Small, Status::Unknown, 3),
+        ];
+        assert_eq!(numbered(&v), vec![0, 2], "the hidden one has no number");
+        let plain = |s: &str| {
+            let mut out = String::new();
+            let mut skip = false;
+            for c in s.chars() {
+                match (skip, c) {
+                    (_, '') => skip = true,
+                    (true, 'm') => skip = false,
+                    (false, c) => out.push(c),
+                    _ => {}
+                }
+            }
+            out
+        };
+        let rows = build_tree(&v, &HashSet::new());
+        let out: Vec<String> = render_sidebar(&v, &rows, &HashSet::new(), "", &mut 0usize, false, 0, 34, 12).iter().map(|l| plain(l)).collect();
+        let row = |title: &str| out.iter().find(|l| l.contains(title)).cloned().unwrap();
+        assert!(row("claude 1").contains("1. ● claude 1"), "{}", row("claude 1"));
+        assert!(row("claude 3").contains("2. ● claude 3"), "{}", row("claude 3"));
+        assert!(row("claude 2").contains("    ○ claude 2"), "no number: {}", row("claude 2"));
+        // With the first full, only it is drawn, yet the second keeps its number.
+        v[0].mode = Mode::Full;
+        assert_eq!(drawn(&v), vec![0]);
+        assert_eq!(numbered(&v), vec![0, 2]);
+        let mut focus = 0;
+        set_mode(&mut v, &mut focus, 2, Mode::Full, 4);
+        assert_eq!((v[0].mode, v[2].mode), (Mode::Small, Mode::Full), "a number brings another pane up as the full one");
     }
 }

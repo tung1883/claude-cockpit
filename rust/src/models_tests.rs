@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_page_names_its_models_in_comments() {
-    let page = "# Hand off\n\n<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->\n  <!--cockpit:model docs/models/handoff.qnt invariant=safe main=unlocked-->\n<!-- cockpit:model ../secret.qnt main=a invariant=b -->\n<!-- cockpit:model m.qnt main=a;rm invariant=b -->\n<!-- cockpit:model m.tla main=a invariant=b -->\n<!-- other -->\n";
+    let page = "# Hand off\n\n<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->\n  <!--cockpit:model docs/models/handoff.qnt invariant=safe main=unlocked-->\n<!-- cockpit:model ../secret.qnt main=a invariant=b -->\n<!-- cockpit:model m.qnt main=a;rm invariant=b -->\n<!-- cockpit:model m.tla main=a invariant=b -->\n<!-- other -->\n";
     let (found, bad) = refs_in(page);
     assert_eq!(found, [
         ModelRef { path: "docs/models/handoff.qnt".into(), main: "locked".into(), invariant: "safe".into() },
