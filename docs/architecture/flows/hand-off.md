@@ -68,7 +68,7 @@ sequenceDiagram
     Note over core,data: Thinking blocks are removed from copied transcripts
 ```
 
-<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->
+<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->
 
 The model is in `docs/models/handoff.qnt`. Its `unlocked` version, how the
 hand-off was without the lock, fails; `docs/models/README.md` says how to see

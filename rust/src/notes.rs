@@ -1,6 +1,6 @@
 // Per-project TODO.md / PLAN.md, auto-created and .gitignore'd, mirrored into
 // one global master TODO.md / PLAN.md so every project's notes show up in one
-// place. Sync is bidirectional and live while a cockpit-launched Claude
+// place. Sync is bidirectional and live while an umbr-launched Claude
 // session is running.
 //
 // Ported from src/notes.js. One deliberate simplification: the JS version
@@ -25,14 +25,16 @@ use wait_timeout::ChildExt;
 
 const TODO_NAME: &str = "TODO.md";
 const PLAN_NAME: &str = "PLAN.md";
-const GITIGNORE_MARKER: &str = "# ccpit";
+const GITIGNORE_MARKER: &str = "# umbr";
+/// What a .gitignore block made before the rename starts with.
+const OLD_GITIGNORE_MARKER: &str = "# ccpit";
 
 pub fn enabled() -> bool {
-    std::env::var("CLAUDE_COCKPIT_NOTES").as_deref() != Ok("0")
+    crate::paths::env("NOTES").is_none_or(|v| v != "0")
 }
 
 pub fn notes_dir() -> PathBuf {
-    std::env::var("CLAUDE_COCKPIT_NOTES_DIR").map(PathBuf::from).unwrap_or_else(|_| paths::root())
+    crate::paths::env("NOTES_DIR").map(PathBuf::from).unwrap_or_else(paths::root)
 }
 
 pub fn master_paths() -> (PathBuf, PathBuf) {
@@ -154,7 +156,7 @@ fn ensure_file(file: &Path, skeleton: &str) {
 fn ensure_gitignore(root: &Path) {
     let file = root.join(".gitignore");
     let existing = read_safe(&file);
-    if existing.contains(GITIGNORE_MARKER) {
+    if existing.contains(GITIGNORE_MARKER) || existing.contains(OLD_GITIGNORE_MARKER) {
         return;
     }
     let block = format!("{GITIGNORE_MARKER}\n{TODO_NAME}\n{PLAN_NAME}\n");
@@ -199,7 +201,7 @@ pub fn ensure_project_notes(root: &Path) -> Vec<String> {
 
 // --- Master file section format -------------------------------------------
 // -------------- <project name> --------------
-// <!-- ccpit:path=<absolute project path> -->
+// <!-- umbr:path=<absolute project path> -->
 // <body>
 //
 // (sections separated by 2 blank lines)
@@ -232,7 +234,7 @@ struct Section {
 
 fn find_sections(content: &str) -> Vec<Section> {
     static MARKER_RE: OnceLock<regex::Regex> = OnceLock::new();
-    let re = MARKER_RE.get_or_init(|| regex::Regex::new(r"<!-- ccpit:path=(.*?) -->").unwrap());
+    let re = MARKER_RE.get_or_init(|| regex::Regex::new(r"<!-- (?:umbr|ccpit):path=(.*?) -->").unwrap());
     let markers: Vec<(usize, usize, String)> =
         re.captures_iter(content).map(|c| { let m = c.get(0).unwrap(); (m.start(), m.end(), normalize_sep(&c[1])) }).collect();
     let heading_starts: Vec<usize> = markers
@@ -263,7 +265,7 @@ pub fn get_section_body(content: &str, key: &str) -> Option<String> {
 }
 
 /// Every project that has ever synced notes, from the master TODO/PLAN
-/// section markers (`<!-- ccpit:path=... -->`) — used to list every other
+/// section markers (`<!-- umbr:path=... -->`, or `ccpit:path` as written before the rename) — used to list every other
 /// project's notes alongside the current one, not just it.
 pub fn known_project_roots() -> Vec<PathBuf> {
     let (master_todo, master_plan) = master_paths();
@@ -294,7 +296,7 @@ pub fn hide(root: &Path) {
 }
 
 pub fn upsert_section(content: &str, key: &str, name: &str, body: &str) -> String {
-    let block = format!("{}\n<!-- ccpit:path={key} -->\n{}\n", section_heading(name), body.trim());
+    let block = format!("{}\n<!-- umbr:path={key} -->\n{}\n", section_heading(name), body.trim());
     let sections = find_sections(content);
     let norm_key = normalize_sep(key);
     if let Some(existing) = sections.iter().find(|s| s.key == norm_key) {
@@ -372,7 +374,7 @@ fn reconcile_project(root: &Path) {
     reconcile_kind(root, &root.join(PLAN_NAME), &master_plan, &root.to_string_lossy(), "plan", &mut state);
 }
 
-/// One instance per cockpit-launched Claude session. Reconciles once
+/// One instance per umbr-launched Claude session. Reconciles once
 /// immediately (catches edits made while nothing was watching), then a
 /// background thread re-reconciles every 500ms until `stop()`/Drop.
 pub struct Session {
@@ -442,9 +444,22 @@ mod tests {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     fn tmp_dir(name: &str) -> PathBuf {
         let n = COUNTER.fetch_add(1, AtoOrd::Relaxed);
-        let dir = std::env::temp_dir().join(format!("ccpit-notes-test-{name}-{}-{n}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("umbr-notes-test-{name}-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn sections_and_gitignore_blocks_from_before_the_rename_are_still_found() {
+        let content = "## old\n<!-- ccpit:path=C:/w/old -->\nbody\n";
+        assert_eq!(get_section_body(content, "C:/w/old").as_deref(), Some("body"));
+        let root = std::env::temp_dir().join(format!("umbr-gitignore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join(".gitignore"), "# ccpit\nTODO.md\nPLAN.md\n").unwrap();
+        ensure_gitignore(&root);
+        assert_eq!(std::fs::read_to_string(root.join(".gitignore")).unwrap(), "# ccpit\nTODO.md\nPLAN.md\n", "no second block");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -480,7 +495,7 @@ mod tests {
 
     #[test]
     fn session_mirrors_a_fresh_project_file_into_master() {
-        std::env::set_var("CLAUDE_COCKPIT_NOTES_DIR", tmp_dir("master1"));
+        std::env::set_var("UMBR_NOTES_DIR", tmp_dir("master1"));
         let root = tmp_dir("project1");
         std::fs::write(root.join("TODO.md"), "# TODO\n\n- [ ] ship it\n").unwrap();
 
@@ -488,13 +503,13 @@ mod tests {
         let (master_todo, _) = master_paths();
         let content = std::fs::read_to_string(&master_todo).unwrap();
         assert!(content.contains("ship it"), "master content: {content}");
-        assert!(content.contains(&format!("ccpit:path={}", root.to_string_lossy())));
+        assert!(content.contains(&format!("umbr:path={}", root.to_string_lossy())));
         session.stop();
     }
 
     #[test]
     fn session_pulls_a_master_side_edit_down_on_reconcile() {
-        std::env::set_var("CLAUDE_COCKPIT_NOTES_DIR", tmp_dir("master2"));
+        std::env::set_var("UMBR_NOTES_DIR", tmp_dir("master2"));
         let root = tmp_dir("project2");
         std::fs::write(root.join("TODO.md"), "# TODO\n\n- [ ] original\n").unwrap();
 

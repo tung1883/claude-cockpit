@@ -5,12 +5,12 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Set for the umbr running as the main screen pane: the file it writes its
-/// requests to, for the cockpit around it to open.
-pub const HOME_PANE_ENV: &str = "CPIT_HOME_PANE";
+/// requests to, for the main screen around it to open.
+pub const HOME_PANE_ENV: &str = "UMBR_HOME_PANE";
 
 /// The request file, when this umbr is a main screen pane.
 pub fn home_pane() -> Option<PathBuf> {
-    std::env::var_os(HOME_PANE_ENV).map(PathBuf::from)
+    crate::paths::env("HOME_PANE").map(PathBuf::from)
 }
 
 /// Leaves `request` in `file`, whole or not at all.
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn a_sent_request_is_taken_once() {
-        let file = std::env::temp_dir().join(format!("cockpit-open-{}", std::process::id())).join("r.json");
+        let file = std::env::temp_dir().join(format!("umbr-open-{}", std::process::id())).join("r.json");
         assert_eq!(take(&file), None);
         send(&file, &OpenRequest::fresh("a")).unwrap();
         send(&file, &OpenRequest::fresh("b")).unwrap();

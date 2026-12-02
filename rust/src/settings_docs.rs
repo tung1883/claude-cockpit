@@ -1,7 +1,7 @@
 //! The Claude Code settings catalog: parsed from the official "All settings"
 //! reference page, shipped as a snapshot (`settings_catalog.json`) and refreshed
 //! into a cache file in the background so new Claude Code releases show up
-//! without a cockpit update.
+//! without an umbr update.
 
 use crate::paths;
 use regex::Regex;
@@ -312,11 +312,11 @@ Prose.
     }
 
     /// Regenerates the shipped snapshot from a downloaded copy of the page:
-    /// `CPIT_REF_MD=ref.md cargo test regen_catalog_snapshot -- --ignored`
+    /// `UMBR_REF_MD=ref.md cargo test regen_catalog_snapshot -- --ignored`
     #[test]
     #[ignore]
     fn regen_catalog_snapshot() {
-        let md = std::fs::read_to_string(std::env::var("CPIT_REF_MD").expect("CPIT_REF_MD=path to settings-reference.md")).unwrap();
+        let md = std::fs::read_to_string(std::env::var("UMBR_REF_MD").expect("UMBR_REF_MD=path to settings-reference.md")).unwrap();
         let items = parse_reference(&md);
         assert!(items.len() > 80 && items.iter().any(|i| i.k == "idleCompaction"));
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/settings_catalog.json");

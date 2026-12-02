@@ -635,7 +635,7 @@ function boxDialog(flow, which, box) {
 
 const modelFails = (flow) => flow.checks.some((c) => c.latest?.verdict === 'violated');
 const modelKey = (m) => `${m.path} ${m.main} ${m.invariant}`;
-const MODEL_LINE = '<!-- cockpit:model docs/models/name.qnt main=module invariant=name -->';
+const MODEL_LINE = '<!-- umbr:model docs/models/name.qnt main=module invariant=name -->';
 
 /** How a model stands, in a chip. */
 function modelChip(check) {

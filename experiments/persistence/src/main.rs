@@ -19,7 +19,7 @@ const KEY_DETACH: char = 'q';
 
 fn state_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("cpit-ptest")
+    base.join("umbr-ptest")
 }
 
 /// Where a running server says how to reach it: "port token pid breakaway".

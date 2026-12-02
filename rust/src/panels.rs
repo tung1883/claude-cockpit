@@ -1,4 +1,4 @@
-// Split-screen: N Claude sessions side by side in one cockpit-owned
+// Split-screen: N Claude sessions side by side in one umbr-owned
 // terminal, each backed by its own real PTY (portable-pty) whose ANSI
 // output is parsed into an offscreen grid (vt100) and composited into its
 // own column instead of the child owning the whole console.
@@ -874,7 +874,7 @@ fn folder_label(path: &std::path::Path) -> String {
 }
 
 /// Picker for adding a pane, in three columns: the account, a folder (the one
-/// cockpit was launched from, then the account's other projects, then Choose
+/// umbr was launched from, then the account's other projects, then Choose
 /// path and New worktree) and a session there, new or existing. `/` searches
 /// every account's sessions instead.
 ///
@@ -1261,7 +1261,7 @@ fn open_in(panes: &mut Vec<Pane>, focus: &mut usize, target: &Target, cols: u16,
 /// picker so it can be driven directly (tests, a CLI entry).
 ///
 /// Returns `Some(Session)` if the user detached (Ctrl+B) — the panes keep
-/// running in the background and the cockpit can `resume` them later — or
+/// running in the background and the main screen can `resume` them later — or
 /// `None` if they quit (Ctrl+Q) or the last pane exited.
 pub fn run_split_profiles(profiles: &[Profile], profile_names: &[String]) -> Result<Option<Session>> {
     let cwd = std::env::current_dir()?;
@@ -1363,7 +1363,7 @@ fn start_split(profiles: &[Profile], targets: &[Target], cwd: std::path::PathBuf
 
     ui::hide_cursor();
     // The shared `cwd` here (not each pane's own project) is what F9/`
-    // shell`'s drop-to-shell and F7's "add a pane" default to — cockpit's
+    // shell`'s drop-to-shell and F7's "add a pane" default to — umbr's
     // own launch directory, not whichever project a given pane happens to
     // be running in.
     let exit = run_loop(&mut panes, &mut focus, profiles, &cwd, &mut keeper, toast);
@@ -1436,7 +1436,7 @@ impl Keeper {
 
 /// A detached split/session handed back to the cockpit: its panes' PTYs and
 /// reader threads keep running so it can be resumed with its screen state
-/// intact. Dropping it (cockpit quit, or a quit/errored resume) kills the
+/// intact. Dropping it (umbr quit, or a quit/errored resume) kills the
 /// child processes.
 pub struct Session {
     panes: Vec<Pane>,
@@ -1460,7 +1460,7 @@ impl Drop for Session {
 }
 
 /// Whether the run loop returned because the user quit/last pane exited, or
-/// because they detached back to the cockpit.
+/// because they detached back to the main screen.
 enum LoopExit {
     Quit,
     Detach,
@@ -2941,7 +2941,7 @@ fn cursor_escape(panes: &[Pane], focus: usize, lay: &Layout, drawn: &[usize]) ->
 }
 
 /// The command that, typed on its own line into a focused pane and followed
-/// by Enter, opens a shell pane — the same as pressing F9. cockpit can't see
+/// by Enter, opens a shell pane — the same as pressing F9. umbr can't see
 /// text once it's inside Claude, so it watches the keystrokes it forwards.
 const SHELL_CMD: &str = "/shell";
 
@@ -2964,7 +2964,7 @@ enum Act {
     Prev,
     Jump(usize),
     Move(Dir),
-    /// Back to the cockpit with the panes left running.
+    /// Back to the main screen with the panes left running.
     Detach,
     /// The main screen as a pane.
     Home,
@@ -3403,9 +3403,9 @@ fn run_loop_inner(panes: &mut Vec<Pane>, focus: &mut usize, profiles: &[Profile]
                     if ctrl && k.code == KeyCode::Char('q') {
                         return Ok(LoopExit::Quit);
                     }
-                    // Ctrl+B detaches back to the cockpit with every pane left
+                    // Ctrl+B detaches back to the main screen with every pane left
                     // running (its reader thread keeps draining output); the
-                    // cockpit can resume it, also with Ctrl+B.
+                    // umbr can resume it, also with Ctrl+B.
                     if ctrl && k.code == KeyCode::Char('b') {
                         return Ok(LoopExit::Detach);
                     }
@@ -3835,7 +3835,7 @@ mod tests {
     /// before every key.
     #[test]
     fn tab_cycles_through_the_matches_of_what_was_typed() {
-        let root = std::env::temp_dir().join(format!("cockpit-cycle-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-cycle-{}", std::process::id()));
         for d in ["docs/inner", "Documents", "Downloads", "other/only"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }

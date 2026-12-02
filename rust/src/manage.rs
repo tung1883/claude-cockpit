@@ -82,11 +82,11 @@ fn files_in(kind: Agent, home: &Path, root: &Path) -> Vec<MemoryFile> {
     let instructions = if kind == Agent::Claude { "CLAUDE.md" } else { "AGENTS.md" };
     let mut out = vec![entry("account:instructions", "Account", instructions, home.join(instructions))];
     if kind == Agent::Claude {
-        out.push(entry("account:prompt", "Account", "System prompt (umbr)", home.join(".cockpit-system-prompt.md")));
+        out.push(entry("account:prompt", "Account", "System prompt (umbr)", crate::paths::system_prompt_in(&home)));
     }
     out.push(entry("project:instructions", "Project", instructions, root.join(instructions)));
     if kind == Agent::Claude {
-        out.push(entry("project:prompt", "Project", "System prompt (umbr)", root.join(".cockpit-system-prompt.md")));
+        out.push(entry("project:prompt", "Project", "System prompt (umbr)", crate::paths::system_prompt_in(&root)));
         let memory = home.join("projects").join(project_key(root)).join("memory");
         let mut names: Vec<String> = std::fs::read_dir(&memory)
             .into_iter()
@@ -156,7 +156,7 @@ fn write_file(path: &Path, text: &str, expected: &str) -> Result<String> {
     let body = if crlf { unix.replace('\n', "\r\n") } else { unix };
     let parent = path.parent().ok_or_else(|| anyhow!("that file has no folder"))?;
     std::fs::create_dir_all(parent)?;
-    let partial = parent.join(format!(".cockpit-save-{}", uuid::Uuid::new_v4().simple()));
+    let partial = parent.join(format!(".umbr-save-{}", uuid::Uuid::new_v4().simple()));
     std::fs::write(&partial, &body)?;
     if let Err(e) = std::fs::rename(&partial, path) {
         let _ = std::fs::remove_file(&partial);
@@ -183,7 +183,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("cockpit-manage-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("umbr-manage-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

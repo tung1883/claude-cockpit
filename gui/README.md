@@ -86,10 +86,10 @@ and Pi accounts turn into Claude accounts.
 |---|---|---|
 | Sessions | Read, resume and hand off; for Claude Code also rename, clone and delete | A session open in a pane cannot be deleted |
 | Branches | Graph, diffs of commits and uncommitted work, warnings about branches that would conflict or touch the same file | Read-only. The trial merge covers committed work only. Git content filters such as git-lfs still run, as with `git status` |
-| Map | The repository's modules and references, what each worktree changed and which panes work there, loops, and for a module the prompts that recorded edits to it and the rules about it. Areas can be dragged into an order, kept in `.cockpit/map.json` | Read-only. Rust, Python, Java, Go, C, C++ and Zig are parsed (their tests left out); JavaScript is matched by text. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen. Only edits made with an edit tool are tied to prompts |
+| Map | The repository's modules and references, what each worktree changed and which panes work there, loops, and for a module the prompts that recorded edits to it and the rules about it. Areas can be dragged into an order, kept in `.umbr/map.json` | Read-only. Rust, Python, Java, Go, C, C++ and Zig are parsed (their tests left out); JavaScript is matched by text. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen. Only edits made with an edit tool are tied to prompts |
 | Docs | `docs/architecture`: which pages no longer match the code, what an update changes, and the diagrams. Writes only when asked, only what was shown | The app draws its own diagrams; GitHub lays out the Mermaid its own way. "Up to date" is about diagrams, not your text |
-| Rules | Rules in `.cockpit/rules.json` linked to code, flagged when it changes here or in another worktree, with their tests | A test runs only once its exact command is approved here; one at a time, stopped after 15 minutes or when the app closes. A pass shows only what the command checks. See "Map, docs and rules" in the main README |
-| Processes | State and sequence diagrams from `docs/architecture/flows`, the code each step names, and a request to copy to an agent that drafts one. States, steps and participants are added, renamed, linked and deleted in place, which edits the page; states can be dragged (kept in `.cockpit/layout.json`) and participants reordered. Marked reviewed by you, flagged when the linked code or the diagram changes. A page's Quint model can be checked from its Model tab, with the steps to a failure shown | The app draws a part of Mermaid and lists the lines it leaves out. “Reviewed” is your word, not a proof. Checking needs Node and Java; it asks before installing Quint, runs one check at a time and stops after 10 minutes |
+| Rules | Rules in `.umbr/rules.json` linked to code, flagged when it changes here or in another worktree, with their tests | A test runs only once its exact command is approved here; one at a time, stopped after 15 minutes or when the app closes. A pass shows only what the command checks. See "Map, docs and rules" in the main README |
+| Processes | State and sequence diagrams from `docs/architecture/flows`, the code each step names, and a request to copy to an agent that drafts one. States, steps and participants are added, renamed, linked and deleted in place, which edits the page; states can be dragged (kept in `.umbr/layout.json`) and participants reordered. Marked reviewed by you, flagged when the linked code or the diagram changes. A page's Quint model can be checked from its Model tab, with the steps to a failure shown | The app draws a part of Mermaid and lists the lines it leaves out. “Reviewed” is your word, not a proof. Checking needs Node and Java; it asks before installing Quint, runs one check at a time and stops after 10 minutes |
 | Prompt tree | A graph of a session's prompts and the branches made from them, with the files edited and commands run for each. Updates while the agent works. **Branch from here** continues from an older prompt | See below |
 | Memory & notes | Edit `CLAUDE.md` or `AGENTS.md`, umbr's system prompts and Claude's memory files (`Ctrl+S` saves) | Refuses to save over a file that changed since it was opened |
 | Transcript editor (from Sessions) | Claude Code only: search, edit a block's text or JSON, delete blocks with their tool results, end a session after a turn (here or as a fork), undo | Nothing is written until **Save**, which keeps a backup. Saving is refused if the file changed since it was opened or the session is open in a pane of this app; close it everywhere else yourself |
@@ -108,7 +108,7 @@ prompt, to paste and change. The session branched from is only read.
   Claude's code rewind works in it for the prompts it holds. It also gets the
   saved tool outputs and sub-agent transcripts it names (a clone gets all of
   them, and the task list), so the original can be deleted.
-- A small `*.cpit-branch.json` beside the new session records where it came
+- A small `*.umbr-branch.json` beside the new session records where it came
   from, which is how both appear in one graph. Branches made by the agent itself
   (`--fork-session`, `codex fork`) are not linked.
 - In Codex, a prompt typed while it was already working shares a turn and
@@ -122,7 +122,7 @@ prompt, to paste and change. The session branched from is only read.
 
 ## Testing without touching your accounts
 
-Set `CPIT_DATA_DIR` to an empty folder: umbr and the app then keep everything
+Set `UMBR_DATA_DIR` to an empty folder: umbr and the app then keep everything
 there. `CLAUDE_BIN`, `CODEX_BIN` and `PI_BIN` name stand-in programs.
 
 ## Third-party files

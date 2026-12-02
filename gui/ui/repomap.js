@@ -126,7 +126,7 @@ function buildModules() {
   const areas = map.areas.map((area) => {
     const here = map.modules.filter((m) => m.area === area).sort((a, b) => b.lines - a.lines);
     const head = h('h3', { draggable: 'true', title: 'Drag to put this area elsewhere' }, h('span', {}, area), h('span', {}, `${(here.reduce((n, m) => n + m.lines, 0) / 1000).toFixed(1)}k lines`));
-    head.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-cockpit-area', area); e.dataTransfer.effectAllowed = 'move'; codeMap.dragged = area; });
+    head.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-umbr-area', area); e.dataTransfer.effectAllowed = 'move'; codeMap.dragged = area; });
     head.addEventListener('dragend', () => { codeMap.dragged = null; document.querySelectorAll('.vz-area.drop').forEach((a) => a.classList.remove('drop')); });
     const card = h('div', { class: 'vz-area', 'data-area': area }, head,
       h('div', { class: 'vz-mods' }, ...here.map((m) => h('button', {
@@ -152,11 +152,11 @@ function buildModules() {
   $('cm-body').replaceChildren(holder);
 }
 
-/** Keeps the order of the areas in .cockpit/map.json; none goes back to the
+/** Keeps the order of the areas in .umbr/map.json; none goes back to the
  *  usual one. */
 async function saveAreaOrder(order) {
   if ((await call('map_order', { dir: viz.dir, order })) === undefined) return;
-  toast(order.length ? 'Order kept in .cockpit/map.json' : 'Areas back in their usual order');
+  toast(order.length ? 'Order kept in .umbr/map.json' : 'Areas back in their usual order');
   loadMap();
 }
 
@@ -361,9 +361,9 @@ function drawMapDetail(usedBy, reach) {
     h('div', { class: 'vz-stats' }, stat(map.modules.length, 'modules'), stat(edges, 'references'), stat(`${(map.modules.reduce((n, m) => n + m.lines, 0) / 1000).toFixed(1)}k`, 'lines')),
     most.length ? h('h4', {}, 'Most referred to') : null, h('div', { class: 'vz-chips' }, ...most.map(([id, list]) => chipFor(id, list.length))),
     h('h4', {}, 'Largest'), h('div', { class: 'vz-chips' }, ...[...map.modules].sort((a, b) => b.lines - a.lines).slice(0, 6).map((m) => chipFor(m.id, `${m.lines} lines`))),
-    h('p', { class: 'muted' }, 'Drag an area by its name to put it elsewhere; the order is kept in .cockpit/map.json.'),
+    h('p', { class: 'muted' }, 'Drag an area by its name to put it elsewhere; the order is kept in .umbr/map.json.'),
     map.areas_ordered ? h('button', { class: 'ghost', onclick: () => saveAreaOrder([]) }, 'Usual order of areas') : null,
-    h('p', { class: 'muted' }, map.areas_chosen ? 'Areas come from .cockpit/map.json in the repository.' : 'Areas are folders. To group modules your way, add .cockpit/map.json: {"areas":[{"name":"…","paths":["src/x/"]}]}'),
+    h('p', { class: 'muted' }, map.areas_chosen ? 'Areas come from .umbr/map.json in the repository.' : 'Areas are folders. To group modules your way, add .umbr/map.json: {"areas":[{"name":"…","paths":["src/x/"]}]}'),
     h('p', { class: 'muted' }, 'Rust, Python, Java, Go, C, C++ and Zig are parsed; their tests are left out. JavaScript and TypeScript are matched by text, which is rougher. Other languages are not shown. Calls through traits, interfaces or values, and what is decided while the code runs, are not seen.'),
     map.skipped.length ? h('div', { class: 'vz-callout red' }, `Left out:\n${map.skipped.slice(0, 12).join('\n')}`) : null);
 }

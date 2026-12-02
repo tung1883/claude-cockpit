@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 /// Names the track file of the pane a session runs in.
-pub const TRACK_ENV: &str = "CPIT_TRACK_FILE";
+pub const TRACK_ENV: &str = "UMBR_TRACK_FILE";
 /// Restorable layouts kept; older ones are deleted.
 const KEEP: usize = 5;
 /// Age at which a track file is taken to be left over from a killed umbr. A
@@ -109,7 +109,7 @@ pub fn read_track(path: &Path) -> Option<String> {
 /// `umbr session-track`: the `SessionStart` hook. It must print nothing (its
 /// output would be added to the model's context) and never fail.
 pub fn track_from_stdin() {
-    let Some(path) = std::env::var_os(TRACK_ENV) else { return };
+    let Some(path) = crate::paths::env("TRACK_FILE") else { return };
     let mut input = String::new();
     if std::io::stdin().read_to_string(&mut input).is_ok() {
         if let Some(id) = hook_session_id(&input) {
@@ -239,7 +239,7 @@ fn first_place(dir: &Path, include_own: bool, wanted: impl Fn(&Running) -> bool)
     })
 }
 
-/// Where a session is running in a umbr window: `id` of `profile` (any
+/// Where a session is running in an umbr window: `id` of `profile` (any
 /// account's copy when None), or with no `id`, any agent of `profile`. This
 /// window's own panes count only with `include_own`. Says where, as words.
 pub fn running_in(dir: &Path, profile: Option<&str>, id: Option<&str>, include_own: bool) -> Option<String> {
@@ -333,7 +333,7 @@ pub fn discard(path: &Path) {
     }
 }
 
-/// "3 panes · main: cockpit, work: site, shell"
+/// "3 panes · main: umbr, work: site, shell"
 pub fn describe(ws: &Workspace) -> String {
     let names: Vec<String> = ws
         .panes
@@ -460,7 +460,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("cockpit-ws-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("umbr-ws-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

@@ -549,10 +549,10 @@ mod tests {
     #[test]
     fn tree_groups_by_profile_then_project_in_first_seen_order_and_folds() {
         let v = vec![
-            pane(1, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, 1),
+            pane(1, "main", "C:/w/umbr", Mode::Small, Status::Unknown, 1),
             pane(2, "work", "C:/w/api", Mode::Hidden, Status::Unknown, 1),
             pane(3, "main", "C:/w/site", Mode::Small, Status::Unknown, 1),
-            pane(4, "main", "C:/w/cockpit", Mode::Hidden, Status::Unknown, 1),
+            pane(4, "main", "C:/w/umbr", Mode::Hidden, Status::Unknown, 1),
         ];
         let kinds: Vec<String> = build_tree(&v, &HashSet::new())
             .iter()
@@ -562,7 +562,7 @@ mod tests {
                 TreeRow::Pane { idx, .. } => format!("P {idx}"),
             })
             .collect();
-        assert_eq!(kinds, vec!["R main 3", "J cockpit 2", "P 0", "P 3", "J site 1", "P 2", "R work 1", "J api 1", "P 1"]);
+        assert_eq!(kinds, vec!["R main 3", "J umbr 2", "P 0", "P 3", "J site 1", "P 2", "R work 1", "J api 1", "P 1"]);
 
         let mut folded = HashSet::new();
         folded.insert("r:main".to_string());
@@ -574,7 +574,7 @@ mod tests {
 
     #[test]
     fn rendered_sidebar_has_exact_size_and_scrolls_to_the_cursor() {
-        let v: Vec<PaneMeta> = (1..=12).map(|i| pane(i, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, i)).collect();
+        let v: Vec<PaneMeta> = (1..=12).map(|i| pane(i, "main", "C:/w/umbr", Mode::Small, Status::Unknown, i)).collect();
         let rows = build_tree(&v, &HashSet::new());
         let mut scroll = 0usize;
         let last = rows.last().unwrap().key().to_string();
@@ -586,11 +586,11 @@ mod tests {
 
     #[test]
     fn a_worktree_pane_shows_its_name_after_the_title_when_there_is_room() {
-        let mut v = vec![pane(1, "main", "C:/w/cockpit", Mode::Small, Status::Unknown, 1), pane(2, "main", "C:/w/cockpit", Mode::Small, Status::Done, 2)];
+        let mut v = vec![pane(1, "main", "C:/w/umbr", Mode::Small, Status::Unknown, 1), pane(2, "main", "C:/w/umbr", Mode::Small, Status::Done, 2)];
         v[1].worktree = Some(WorktreeInfo {
             name: "fix".into(),
-            path: PathBuf::from("C:/w/cockpit/.claude/worktrees/fix"),
-            repo: PathBuf::from("C:/w/cockpit"),
+            path: PathBuf::from("C:/w/umbr/.claude/worktrees/fix"),
+            repo: PathBuf::from("C:/w/umbr"),
             branch: "worktree-fix".into(),
             base: "HEAD".into(),
         });

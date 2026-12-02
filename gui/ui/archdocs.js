@@ -100,7 +100,7 @@ async function writePages(pages) {
   if (!pages.length) return;
   const names = pages.map((p) => p.path);
   const answer = await ask(`Write ${plural1(pages.length, 'page')}?`,
-    `In ${docScreen.plan.root}\n\n${names.slice(0, 14).join('\n')}${names.length > 14 ? `\nand ${names.length - 14} more` : ''}\n\nOnly the parts between cockpit’s markers are replaced. Your own text is kept.`,
+    `In ${docScreen.plan.root}\n\n${names.slice(0, 14).join('\n')}${names.length > 14 ? `\nand ${names.length - 14} more` : ''}\n\nOnly the parts between umbr’s markers are replaced. Your own text is kept.`,
     [{ label: 'Cancel', value: null }, { label: 'Write', value: 'yes', primary: true }]);
   if (answer !== 'yes') return;
   const written = await call('docs_write', { dir: viz.dir, seen: pages.map((p) => ({ path: p.path, proposed: p.proposed })) });
@@ -237,7 +237,7 @@ function buildDocsScreen() {
     h('article', { class: 'w light' },
       h('div', { class: 'wt' }, icon('i-doc'), h('b', {}, 'Docs'), h('small', { id: 'ad-sub' }), h('span', { style: { 'margin-left': 'auto' } }), vizPicker('ad-folder', loadDocs)),
       h('div', { class: 'list', id: 'ad-list' }),
-      h('p', { class: 'vz-foot' }, 'Pages live in docs/architecture. Diagrams are made from the code, without AI. Text outside cockpit’s markers is yours. “Up to date” says the diagrams match the code, not that the text still does.'),
+      h('p', { class: 'vz-foot' }, 'Pages live in docs/architecture. Diagrams are made from the code, without AI. Text outside umbr’s markers is yours. “Up to date” says the diagrams match the code, not that the text still does.'),
       h('div', { class: 'acts' }, h('button', { class: 'go', id: 'ad-update', onclick: () => writePages(docScreen.plan.pages.filter(writable)) }, 'Update all'), h('button', { class: 'ghost', title: 'F5', onclick: loadDocs }, 'Check again'))),
     h('article', { class: 'w dark' },
       h('div', { class: 'wt' }, h('b', { id: 'ad-title' }, 'Page'), h('small', { id: 'ad-why' }), h('span', { style: { 'margin-left': 'auto' } }), h('div', { class: 'seg', id: 'ad-view' }),

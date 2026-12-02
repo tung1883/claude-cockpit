@@ -131,7 +131,7 @@ function drawRule() {
 async function runRule(rule, dir) {
   if (!rule.approved) {
     const answer = await ask('Run this command?',
-      `It comes from ${ruleScreen.report.root}\\.cockpit\\rules.json, which is part of the repository, and it runs on this computer with your permissions:\n\n${rule.test}\n\nApprove it only if you know what it does. A changed command is asked about again.`,
+      `It comes from ${ruleScreen.report.root}\\.umbr\\rules.json, which is part of the repository, and it runs on this computer with your permissions:\n\n${rule.test}\n\nApprove it only if you know what it does. A changed command is asked about again.`,
       [{ label: 'Cancel', value: null }, { label: 'Approve and run', value: 'yes', primary: true }]);
     if (answer !== 'yes') return;
     if ((await call('rules_approve', { dir, id: rule.id, command: rule.test })) === undefined) { loadRules(true); return; }
@@ -156,7 +156,7 @@ async function reviewRule(rule) {
 }
 
 async function removeRule(rule) {
-  const answer = await ask('Delete this rule?', `“${rule.text}” is removed from .cockpit/rules.json. Git can bring it back if it was committed.`, [{ label: 'Cancel', value: null }, { label: 'Delete rule', value: 'yes', primary: true, danger: true }]);
+  const answer = await ask('Delete this rule?', `“${rule.text}” is removed from .umbr/rules.json. Git can bring it back if it was committed.`, [{ label: 'Cancel', value: null }, { label: 'Delete rule', value: 'yes', primary: true, danger: true }]);
   if (answer !== 'yes') return;
   await call('rules_delete', { dir: viz.dir, id: rule.id });
   loadRules(true);
@@ -215,7 +215,7 @@ function editRule(rule) {
       h('label', {}, 'What must hold'), text,
       h('label', {}, 'Code it is about'), chosen, h('div', { class: 'vz-add' }, file, item, h('button', { class: 'ghost', onclick: addLink }, 'Add link')), files, items,
       h('label', {}, 'Test command'), h('div', { class: 'field' }, test),
-      h('p', {}, 'Saving writes .cockpit/rules.json. A new link is taken as reviewed against the code as it is now. In Rust, Python, Java, Go, C, C++ and Zig, an item can be a function, a type or class, or Type::method.'), problem),
+      h('p', {}, 'Saving writes .umbr/rules.json. A new link is taken as reviewed against the code as it is now. In Rust, Python, Java, Go, C, C++ and Zig, an item can be a function, a type or class, or Type::method.'), problem),
     h('div', { class: 'sf' }, h('span', { class: 'note' }), h('button', { class: 'ghost', onclick: () => closeLayer() }, 'Cancel'), h('button', { class: 'go', onclick: save }, 'Save rule'))), () => loadRules(true));
   text.focus();
 }

@@ -1,8 +1,8 @@
 # Persistence test (throwaway)
 
 Question: can a pane's program keep running after its window is closed, and can
-a new window reconnect to it? This decides whether cpit can have a tmux-like
-server. It is not part of cpit and shares no code with it.
+a new window reconnect to it? This decides whether umbr can have a tmux-like
+server. It is not part of umbr and shares no code with it.
 
 ## Run it in your own terminal
 

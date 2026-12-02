@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 const PANE = {
-  plugin: 'cpit',
+  plugin: 'umbr',
   component: 'Pane',
   requestId: 'toc',
   surface: 'terminal',

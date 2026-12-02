@@ -223,7 +223,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("cockpit-agent-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("umbr-agent-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

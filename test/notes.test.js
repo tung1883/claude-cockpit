@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 function tmpDir(name) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ccpit-notes-${name}-`));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `umbr-notes-${name}-`));
   return dir;
 }
 
@@ -24,7 +24,7 @@ test('upsertSection inserts then replaces a project section without disturbing o
 });
 
 test('ensureProjectNotes creates skeleton files and a .gitignore block, idempotently', () => {
-  process.env.CLAUDE_COCKPIT_NOTES_DIR = tmpDir('master');
+  process.env.UMBR_NOTES_DIR = tmpDir('master');
   const notes = require('../src/notes');
   const root = tmpDir('project');
   notes.ensureProjectNotes(root);
@@ -42,7 +42,7 @@ test('ensureProjectNotes creates skeleton files and a .gitignore block, idempote
 });
 
 test('createSession mirrors a fresh project file into the master file', async () => {
-  process.env.CLAUDE_COCKPIT_NOTES_DIR = tmpDir('master');
+  process.env.UMBR_NOTES_DIR = tmpDir('master');
   delete require.cache[require.resolve('../src/notes')];
   const notes = require('../src/notes');
   const root = tmpDir('project');
@@ -52,14 +52,14 @@ test('createSession mirrors a fresh project file into the master file', async ()
   try {
     const masterContent = fs.readFileSync(notes.masterPaths().todo, 'utf8');
     assert.match(masterContent, /ship it/);
-    assert.match(masterContent, new RegExp(`ccpit:path=${root.replace(/\\/g, '\\\\')}`));
+    assert.match(masterContent, new RegExp(`umbr:path=${root.replace(/\\/g, '\\\\')}`));
   } finally {
     session.stop(); // must run even on assertion failure — a live fs.watchFile hangs the process
   }
 });
 
 test('createSession pulls a master-side edit down into the project file on reconcile', async () => {
-  process.env.CLAUDE_COCKPIT_NOTES_DIR = tmpDir('master');
+  process.env.UMBR_NOTES_DIR = tmpDir('master');
   delete require.cache[require.resolve('../src/notes')];
   const notes = require('../src/notes');
   const root = tmpDir('project');
@@ -83,8 +83,8 @@ test('createSession pulls a master-side edit down into the project file on recon
   }
 });
 
-test('respects CLAUDE_COCKPIT_NOTES=0', () => {
-  process.env.CLAUDE_COCKPIT_NOTES = '0';
+test('respects UMBR_NOTES=0', () => {
+  process.env.UMBR_NOTES = '0';
   delete require.cache[require.resolve('../src/notes')];
   const notes = require('../src/notes');
   const root = tmpDir('project');
@@ -93,6 +93,6 @@ test('respects CLAUDE_COCKPIT_NOTES=0', () => {
     assert.equal(fs.existsSync(path.join(root, 'TODO.md')), false, 'disabled — no files created');
   } finally {
     session.stop();
-    delete process.env.CLAUDE_COCKPIT_NOTES;
+    delete process.env.UMBR_NOTES;
   }
 });

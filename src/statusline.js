@@ -70,7 +70,7 @@ const themes = {
   mono: { reset: '\x1b[0m', gray: '\x1b[90m', cyan: '\x1b[37m', blue: '\x1b[37m', green: '\x1b[37m', yellow: '\x1b[97m', red: '\x1b[97m', magenta: '\x1b[97m' },
 };
 
-const ansi = themes[process.env.CLAUDE_COCKPIT_THEME || 'default'] || themes.default;
+const ansi = themes[process.env.UMBR_THEME || process.env.CLAUDE_COCKPIT_THEME || 'default'] || themes.default;
 ansi.orange = ansi.orange || ansi.cyan;
 
 function color(value, code) {
@@ -91,7 +91,7 @@ function level(value) {
 function resetClock(value, withDate = false) {
   const n = number(value);
   if (n === null) return '';
-  const tz = process.env.CLAUDE_COCKPIT_TZ || 'Asia/Bangkok';
+  const tz = process.env.UMBR_TZ || process.env.CLAUDE_COCKPIT_TZ || 'Asia/Bangkok';
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(n * 1000));
   if (!withDate) return time;
   const date = new Intl.DateTimeFormat('en-GB', { timeZone: tz, month: 'short', day: 'numeric' }).format(new Date(n * 1000));
@@ -126,7 +126,7 @@ function statusline(input = {}) {
     number(context.total_input_tokens) + number(context.total_output_tokens),
     number(input.usage?.input_tokens) + number(input.usage?.output_tokens));
   const session = input.session_start_time || input.session_start_timestamp || input.sessionStartTime;
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.CLAUDE_COCKPIT_TZ || 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' }).format(new Date());
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.UMBR_TZ || process.env.CLAUDE_COCKPIT_TZ || 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' }).format(new Date());
   const elapsed = formatDurationMs(cost.total_duration_ms) || duration(session);
   const sep = color(' · ', ansi.gray);
   const added = number(cost.total_lines_added, gitInfo.added) || 0;

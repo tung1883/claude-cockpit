@@ -101,7 +101,7 @@ pub fn clear_screen() {
 pub fn set_title(title: &str) {
     write_raw(&format!("\x1b]0;{title}\x07"));
 }
-/// Soft reset for switching between cockpit screens: home + erase below, no flash.
+/// Soft reset for switching between umbr screens: home + erase below, no flash.
 pub fn home_clear() {
     write_raw("\x1b[H\x1b[0J");
 }

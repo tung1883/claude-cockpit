@@ -47,7 +47,7 @@ function listProfiles() {
 
 function getProfile(name) {
   const profile = readStore().profiles[name];
-  if (!profile) throw new Error(`Unknown profile '${name}'. Run: claude-cockpit add ${name}`);
+  if (!profile) throw new Error(`Unknown profile '${name}'. Run: umbr add ${name}`);
   return profile;
 }
 

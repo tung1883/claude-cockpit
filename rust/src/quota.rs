@@ -1,5 +1,5 @@
 // Cache of the last quota reading seen by the statusline hook, so the
-// cockpit can make an auto-handoff decision after Claude exits without
+// umbr can make an auto-handoff decision after Claude exits without
 // having watched its live output (stdio is inherited straight through to
 // the terminal while Claude runs — see launch::launch).
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ pub struct Quota {
 }
 
 fn cache_file(config_dir: &Path) -> std::path::PathBuf {
-    config_dir.join(".cockpit-quota.json")
+    config_dir.join(".umbr-quota.json")
 }
 
 /// Best-effort write, called on every statusline render. Never fails the
@@ -32,7 +32,7 @@ pub fn load(profile: &str) -> Option<Quota> {
         crate::agent::Agent::Codex => return crate::agent_data::codex_usage(&crate::agent::home(profile)),
         crate::agent::Agent::Pi => return None,
     }
-    let text = std::fs::read_to_string(cache_file(&crate::paths::profile_dir(profile))).ok()?;
+    let text = std::fs::read_to_string(crate::paths::existing(&crate::paths::profile_dir(profile), ".umbr-quota.json", &[".cockpit-quota.json"])).ok()?;
     serde_json::from_str(&text).ok()
 }
 

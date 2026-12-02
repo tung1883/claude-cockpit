@@ -82,9 +82,13 @@ pub fn claude_pty_command(profile: &str, cwd: &Path, start: &Start, track: &Path
     cmd.env("CLAUDE_CONFIG_DIR", paths::profile_dir(profile));
     // Tells the notify hook scripts that umbr raises its own notifications
     // for this pane (see notify.rs), so they stay quiet.
+    cmd.env("UMBR_PANES", "1");
+    // The names from before the rename too: hooks installed earlier look for them.
     cmd.env("CPIT_PANES", "1");
     cmd.env(workspace::TRACK_ENV, track);
+    cmd.env("CPIT_TRACK_FILE", track);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
+    cmd.env_remove("CPIT_HOME_PANE");
     let settings = std::fs::read_to_string(paths::profile_dir(profile).join("settings.json")).ok();
     let chosen = std::env::var_os("CLAUDE_CODE_NO_FLICKER").is_some() || std::env::var_os("SSH_CONNECTION").is_some();
     if !chosen && wants_fullscreen(settings.as_deref()) {
@@ -132,6 +136,7 @@ pub fn agent_pty_command(account: &str, cwd: &Path, start: &Start, track: &Path)
     }
     cmd.cwd(cwd);
     cmd.env(kind.home_env(), agent::home(account));
+    cmd.env("UMBR_PANES", "1");
     cmd.env("CPIT_PANES", "1");
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env_remove(crate::open::HOME_PANE_ENV);
@@ -230,15 +235,16 @@ pub(crate) fn home_pty_command(cwd: &Path, requests: &Path) -> Result<portable_p
     cmd.cwd(cwd);
     cmd.env_remove(workspace::TRACK_ENV);
     cmd.env(crate::open::HOME_PANE_ENV, requests);
+    cmd.env("CPIT_HOME_PANE", requests);
     Ok(cmd)
 }
 
-/// The three cockpit-managed system-prompt levels, coarse to fine:
+/// The three umbr-managed system-prompt levels, coarse to fine:
 /// profile-wide, then the project Claude starts in (`dir`), then (only when
 /// resuming) this specific session. Composed into one string, in that order.
 fn compose_system_prompt(profile: &str, dir: &Path, resume_session_id: Option<&str>) -> Vec<String> {
     let mut pieces = Vec::new();
-    if let Some(text) = nonempty_content(&paths::profile_dir(profile).join(".cockpit-system-prompt.md")) {
+    if let Some(text) = nonempty_content(&paths::system_prompt_in(&paths::profile_dir(profile))) {
         pieces.push(text);
     }
     pieces.extend(project_prompt(dir));
@@ -254,7 +260,7 @@ fn compose_system_prompt(profile: &str, dir: &Path, resume_session_id: Option<&s
 
 /// The system prompt of the project `dir` is in, if it has one.
 fn project_prompt(dir: &Path) -> Option<String> {
-    nonempty_content(&notes::project_root(dir).join(".cockpit-system-prompt.md"))
+    nonempty_content(&paths::system_prompt_in(&notes::project_root(dir)))
 }
 
 /// Writes the composed system prompt to a unique temp file (or None if there
@@ -481,17 +487,17 @@ mod tests {
 
     #[test]
     fn the_project_prompt_comes_from_the_folder_given() {
-        let root = std::env::temp_dir().join(format!("cockpit-prompt-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-prompt-{}", std::process::id()));
         let deeper = root.join("src");
         std::fs::create_dir_all(&deeper).unwrap();
         assert!(Command::new("git").args(["init", "-q"]).current_dir(&root).status().unwrap().success());
-        std::fs::write(root.join(".cockpit-system-prompt.md"), "theirs").unwrap();
+        std::fs::write(root.join(".cockpit-system-prompt.md"), "theirs").unwrap(); // as it was named before the rename
         assert_eq!(project_prompt(&deeper).as_deref(), Some("theirs"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn panes_do_not_belong_to_the_session_that_started_cpit() {
+    fn panes_do_not_belong_to_the_session_that_started_umbr() {
         for name in SESSION_MARKERS {
             std::env::set_var(name, "theirs");
         }

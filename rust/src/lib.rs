@@ -725,7 +725,7 @@ fn offer_limit_handoff(profiles: &[profiles::Profile], mark: i64, name: &str) ->
 }
 
 /// Detail-view data (plugin/skill/MCP scan + session grouping) keyed by
-/// profile name, filled in by a background thread started at cockpit
+/// profile name, filled in by a background thread started at umbr
 /// startup so it's usually already sitting there by the time you press →
 /// instead of scanning on demand. `Action::Detail` below still falls back
 /// to computing it synchronously if you get there before the prefetch does
@@ -748,7 +748,7 @@ fn prefetch_detail_cache(profiles: &[profiles::Profile]) -> DetailCache {
     cache
 }
 
-fn cockpit() -> Result<()> {
+fn main_screen() -> Result<()> {
     if !std::io::stdout().is_terminal() || !std::io::stdin().is_terminal() {
         return dashboard();
     }
@@ -759,10 +759,10 @@ fn cockpit() -> Result<()> {
     // Its parser reads Claude's format; other agents' sessions are read as listed.
     sessions::start_background_index(profiles::list_profiles().unwrap_or_default().into_iter().filter(|p| p.agent == agent::Agent::Claude).map(|p| p.name).collect());
     // A session detached with Ctrl+B keeps running in the background; it lives
-    // here so the cockpit can offer to resume it. Dropped (killing its panes)
-    // when the cockpit exits.
+    // here so the main screen can offer to resume it. Dropped (killing its panes)
+    // when the main screen exits.
     let mut session: Option<panels::Session> = None;
-    // As a pane of another cockpit, this one only asks it to open things.
+    // As a pane of another umbr, this one only asks it to open things.
     let in_pane = open::home_pane().is_some();
     // A layout left by an earlier run is offered once, at the start.
     let mut offer_restore = !in_pane;
@@ -835,7 +835,7 @@ fn cockpit() -> Result<()> {
                 drop(suspend);
             }
             Action::Panels => {
-                // Unlike Shell/external-editor, cockpit stays the terminal
+                // Unlike Shell/external-editor, umbr stays the terminal
                 // owner here (its own raw mode + alt screen already active)
                 // — panels.rs draws the PTYs into it directly rather than
                 // handing the console away, so no term.suspend(). A Ctrl+B
@@ -891,7 +891,7 @@ fn cockpit() -> Result<()> {
                 rows.push(picker::ScrollRow::pick("    CLAUDE.md", format!("global:{}", paths::profile_dir(&name).join("CLAUDE.md").to_string_lossy())));
                 rows.push(picker::ScrollRow::pick(
                     "    System prompt",
-                    format!("global:{}", paths::profile_dir(&name).join(".cockpit-system-prompt.md").to_string_lossy()),
+                    format!("global:{}", paths::system_prompt_in(&paths::profile_dir(&name)).to_string_lossy()),
                 ));
                 rows.push(picker::ScrollRow::pick("    Memory (auto)", format!("memdir:{}", paths::profile_dir(&name).join("memory").to_string_lossy())));
                 rows.push(picker::ScrollRow::line(String::new()));
@@ -904,7 +904,7 @@ fn cockpit() -> Result<()> {
                 let project_group = |rows: &mut Vec<picker::ScrollRow>, label: &str, root: &std::path::Path| {
                     rows.push(picker::ScrollRow::line(format!("  {}", ui::color::orange_bold(label))));
                     rows.push(picker::ScrollRow::pick("    CLAUDE.md", format!("project:{}", root.join("CLAUDE.md").to_string_lossy())));
-                    rows.push(picker::ScrollRow::pick("    System prompt", format!("project:{}", root.join(".cockpit-system-prompt.md").to_string_lossy())));
+                    rows.push(picker::ScrollRow::pick("    System prompt", format!("project:{}", paths::system_prompt_in(root).to_string_lossy())));
                     let mem_dir = paths::profile_dir(&name).join("projects").join(encode_project_dir(root)).join("memory");
                     rows.push(picker::ScrollRow::pick("    Memory (auto)", format!("memdir:{}", mem_dir.to_string_lossy())));
                     rows.push(picker::ScrollRow::line(String::new()));
@@ -1355,7 +1355,7 @@ pub fn run() -> Result<()> {
     // we're reading our own keys (raw mode), Ctrl+C just arrives as a normal
     // key event and our own screens quit on it deliberately; while Claude or
     // an external editor is running, we want it to own Ctrl+C instead of it
-    // taking the cockpit down too. A single global no-op handler covers both
+    // taking the main screen down too. A single global no-op handler covers both
     // cases for the whole process lifetime — simpler than the JS version,
     // which had to install/remove a listener around every single launch.
     let _ = ctrlc::set_handler(|| {});
@@ -1364,7 +1364,7 @@ pub fn run() -> Result<()> {
     let command = args.first().map(|s| s.as_str());
 
     let result = match command {
-        None => cockpit(),
+        None => main_screen(),
         Some("--help") | Some("-h") | Some("help") => {
             usage();
             Ok(())

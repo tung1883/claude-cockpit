@@ -26,7 +26,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub const QUINT: &str = "0.33.1";
 pub const TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-const MARK: &str = "cockpit:model";
+const MARK: &str = "umbr:model";
+/// What pages say from before the rename; still read.
+const OLD_MARK: &str = "cockpit:model";
 const MAX_MODEL_BYTES: u64 = 500_000;
 /// A failing run is printed whole; long ones are cut from the start.
 const OUTPUT_LINES: usize = 4000;
@@ -58,7 +60,7 @@ pub fn refs_in(text: &str) -> (Vec<ModelRef>, Vec<String>) {
     let (mut found, mut bad) = (Vec::new(), Vec::new());
     for line in text.lines().map(str::trim) {
         let Some(rest) = line.strip_prefix("<!--").and_then(|r| r.strip_suffix("-->")).map(str::trim) else { continue };
-        let Some(rest) = rest.strip_prefix(MARK) else { continue };
+        let Some(rest) = rest.strip_prefix(MARK).or_else(|| rest.strip_prefix(OLD_MARK)) else { continue };
         let mut parts = rest.split_whitespace();
         let path = parts.next().unwrap_or_default();
         let (mut main, mut invariant) = (None, None);

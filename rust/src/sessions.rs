@@ -613,7 +613,7 @@ pub enum Scope {
 /// Rolls subfolders up into the folders above them and orders the list as a tree:
 /// top-level folders newest first, each followed by its subfolders (newest first,
 /// indented by `depth`). A folder's sessions include everything that touched a folder
-/// below it, so `claude-cockpit` counts its `rust/src` sessions too; a parent is
+/// below it, so `umbr` counts its `rust/src` sessions too; a parent is
 /// never counted in its children (a session that touched `C:/` stays under `C:/`).
 fn nest(flat: Vec<Folder>) -> Vec<Folder> {
     let n = flat.len();
@@ -1466,7 +1466,7 @@ fn pin_menu(profiles: &[Profile], mark: i64, header: &[String], m: &Model, pin: 
 }
 
 /// The request that reopens `s`, in the folder it started in when that is
-/// known and not already the cockpit's.
+/// known and not already the main screen's.
 fn picked(s: &Sess) -> OpenRequest {
     let dir = started_folder(&s.file).map(|d| PathBuf::from(d.replace('/', std::path::MAIN_SEPARATOR_STR)));
     OpenRequest { dir, ..OpenRequest::resume(&s.acct, &s.id) }
@@ -1865,7 +1865,7 @@ mod tests {
 
     #[test]
     fn scan_extracts_folders_titles_and_text() {
-        let dir = std::env::temp_dir().join(format!("cockpit-sessions-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("umbr-sessions-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut lines: Vec<String> = Vec::new();
         lines.push(r#"{"type":"ai-title","aiTitle":"Fix the build"}"#.to_string());
@@ -1975,7 +1975,7 @@ mod tests {
         println!("Model::load: {:?} ({} sessions, {} folders)", t.elapsed(), m.sessions.len(), m.folders.len());
 
         let pool: Vec<usize> = (0..m.sessions.len()).collect();
-        for q in ["stego", "the", "rust src", "fix build error", "cwd", "claude-cockpit", "zzzznotfound", "in:rust/src", "acct:work build", "/cargo (build|test)/", "~stgsr"] {
+        for q in ["stego", "the", "rust src", "fix build error", "cwd", "umbr", "zzzznotfound", "in:rust/src", "acct:work build", "/cargo (build|test)/", "~stgsr"] {
             let t = Instant::now();
             let hits = find(&m, &pool, q);
             println!("find {:>16?}: {:>3} hits in {:?}", q, hits.len(), t.elapsed());
@@ -2020,7 +2020,7 @@ mod tests {
         Model {
             pins: Vec::new(),
             sessions: vec![
-                mk("work", "Fix build failure", &["C:/work/cockpit", "C:/work/cockpit/rust/src"], "cargo build fails"),
+                mk("work", "Fix build failure", &["C:/work/umbr", "C:/work/umbr/rust/src"], "cargo build fails"),
                 mk("main2", "Hiding data in files", &["C:/work/stegosaur"], "steganography ideas"),
                 mk("work2", "Obsidian font", &["D:/MEGA/obsidian"], "change the default font"),
             ],
@@ -2055,20 +2055,20 @@ mod tests {
     fn subfolders_roll_up_into_parents() {
         let t = SystemTime::now();
         let f = |p: &str, sess: Vec<usize>| Folder { path: p.into(), sess, last: t, depth: 0 };
-        let out = nest(vec![f("C:/w/cockpit/rust/src", vec![2]), f("C:/w/cockpit", vec![0, 2]), f("C:/w/cockpit/rust", vec![1]), f("C:", vec![3]), f("C:/w/cockpitx", vec![4])]);
+        let out = nest(vec![f("C:/w/umbr/rust/src", vec![2]), f("C:/w/umbr", vec![0, 2]), f("C:/w/umbr/rust", vec![1]), f("C:", vec![3]), f("C:/w/umbrx", vec![4])]);
         let get = |p: &str| out.iter().find(|x| x.path == p).unwrap();
-        assert_eq!(get("C:/w/cockpit").sess, vec![0, 1, 2], "own + rust + rust/src, once each");
-        assert_eq!(get("C:/w/cockpit/rust").sess, vec![1, 2]);
-        assert_eq!(get("C:/w/cockpit/rust/src").sess, vec![2]);
+        assert_eq!(get("C:/w/umbr").sess, vec![0, 1, 2], "own + rust + rust/src, once each");
+        assert_eq!(get("C:/w/umbr/rust").sess, vec![1, 2]);
+        assert_eq!(get("C:/w/umbr/rust/src").sess, vec![2]);
         assert_eq!(get("C:").sess, vec![0, 1, 2, 3, 4], "a parent includes everything below it");
-        assert_eq!(get("C:/w/cockpitx").depth, 1, "sibling with a shared prefix is not a child of cockpit");
-        assert_eq!(get("C:/w/cockpit/rust/src").depth, 3);
-        assert!(under("C:/w/cockpit/x", "C:/w/cockpit") && !under("C:/w/cockpitx", "C:/w/cockpit"));
+        assert_eq!(get("C:/w/umbrx").depth, 1, "sibling with a shared prefix is not a child of umbr");
+        assert_eq!(get("C:/w/umbr/rust/src").depth, 3);
+        assert!(under("C:/w/umbr/x", "C:/w/umbr") && !under("C:/w/umbrx", "C:/w/umbr"));
     }
 
     #[test]
     fn incremental_scan_matches_a_full_scan() {
-        let dir = std::env::temp_dir().join(format!("cockpit-incr-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("umbr-incr-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("s.jsonl");
         let user = |cwd: &str, t: &str| format!("{{\"type\":\"user\",\"cwd\":\"{cwd}\",\"message\":{{\"role\":\"user\",\"content\":\"{t}\"}}}}\n");

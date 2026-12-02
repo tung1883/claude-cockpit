@@ -118,7 +118,7 @@ impl Backed {
                 continue;
             }
             let mut aside = place.clone().into_os_string();
-            aside.push(".cpit-bak");
+            aside.push(".umbr-bak");
             let aside = PathBuf::from(aside);
             if std::fs::symlink_metadata(&aside).is_ok() {
                 backed.restore();
@@ -182,7 +182,7 @@ struct Lock(PathBuf);
 impl Lock {
     fn take(account: &Path, id: &str) -> Result<Lock> {
         std::fs::create_dir_all(account)?;
-        let path = account.join(format!(".cpit-copying-{id}"));
+        let path = account.join(format!(".umbr-copying-{id}"));
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => Ok(Lock(path)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn a_handoff_takes_the_whole_session_and_points_it_at_the_copies() {
-        let root = std::env::temp_dir().join(format!("cockpit-handoff-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-handoff-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (from, to) = (root.join("alpha"), root.join("beta"));
         let source = from.join("projects").join("p").join("s.jsonl");
@@ -317,7 +317,7 @@ mod tests {
         drop(copy_between(&from, &to, &source, "s", Conflict::Refuse).unwrap());
         let there = copy_between(&from, &to, &source, "s", Conflict::Refuse).err().unwrap().to_string();
         assert!(there.contains("already exists"), "{there}");
-        assert!(!to.join(".cpit-copying-s").exists());
+        assert!(!to.join(".umbr-copying-s").exists());
         assert!(source.is_file() && from.join("file-history").join("s").join("f@v1").is_file());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn a_session_the_account_has_is_replaced_or_copied_as_new_and_a_failed_replace_is_taken_back() {
-        let root = std::env::temp_dir().join(format!("cockpit-conflict-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("umbr-conflict-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (from, to) = (root.join("alpha"), root.join("beta"));
         let source = from.join("projects").join("p").join("s.jsonl");
@@ -367,13 +367,13 @@ mod tests {
         copied.undo();
         assert_eq!(std::fs::read(&held).unwrap(), before);
         assert_eq!(std::fs::read_to_string(to.join("file-history").join("s").join("f@v1")).unwrap(), "theirs");
-        assert!(!to.join("projects").join("p").join("s.jsonl.cpit-bak").exists());
+        assert!(!to.join("projects").join("p").join("s.jsonl.umbr-bak").exists());
 
         // Replaced and kept: nothing is left aside.
         drop(copy_between(&from, &to, &source, "s", Conflict::Replace).unwrap());
         assert_eq!(message_ids(&held).unwrap(), ids(&["a", "b", "c"]));
-        assert!(!to.join("projects").join("p").join("s.jsonl.cpit-bak").exists());
-        assert!(!to.join("file-history").join("s.cpit-bak").exists());
+        assert!(!to.join("projects").join("p").join("s.jsonl.umbr-bak").exists());
+        assert!(!to.join("file-history").join("s.umbr-bak").exists());
 
         // Copied as new: the existing one stays, the copy has its own id.
         write_session(&held, &["a", "b", "z"]);

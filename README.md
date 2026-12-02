@@ -30,7 +30,19 @@ umbr   # or the short name: ub
 
 Umbr keeps its data in `~/.umbr`. A copy installed under an earlier name keeps
 using its folder (`~/.tayson` or `~/.claude-cockpit`) where it is, for as long
-as there is no `~/.umbr`.
+as there is no `~/.umbr`; `scripts/migrate-data-dir.ps1` moves it there.
+
+What was named after the earlier names is read as before and written under the
+new name:
+
+| Before | Now |
+|---|---|
+| `CPIT_*`, `CLAUDE_COCKPIT_*` settings | `UMBR_*` (the old names still work) |
+| `.cockpit/` in a repository | `.umbr/` (moved the first time umbr looks) |
+| `.cockpit-system-prompt.md`, `.cockpit-quota.json` | `.umbr-system-prompt.md`, `.umbr-quota.json` |
+| `<!-- cockpit:begin ... -->`, `cockpit:model`, `cockpit:flow-reviewed` in pages | `umbr:` (a page keeps its old markers until umbr rewrites it) |
+| `*.cpit-branch.json` | `*.umbr-branch.json` |
+| `# ccpit` in `.gitignore`, `ccpit:path` in the master notes | `# umbr`, `umbr:path` |
 
 It opens a colored account picker and launches Claude with the selected isolated
 profile. The picker is a loop: when you exit Claude (`/exit`, or Ctrl+C twice)
@@ -109,7 +121,7 @@ umbr sessions --all
 
 Adding an account creates its isolated profile; authenticate it with `/login` when Claude opens.
 
-Use `handoff` (or `h` on the main screen) to continue a transcript under another account. Umbr also does this on its own: the statusline hook caches the last quota reading it saw for a profile, and after Claude exits with that profile at its 5h/7d cap, the cockpit copies the just-run session to whichever other profile has the most headroom and offers to resume it there. With plain Claude, stdio is inherited straight through to the terminal, so this happens right after that process exits. umbr's panes check while Claude runs (see Auto-handoff).
+Use `handoff` (or `h` on the main screen) to continue a transcript under another account. Umbr also does this on its own: the statusline hook caches the last quota reading it saw for a profile, and after Claude exits with that profile at its 5h/7d cap, the main screen copies the just-run session to whichever other profile has the most headroom and offers to resume it there. With plain Claude, stdio is inherited straight through to the terminal, so this happens right after that process exits. umbr's panes check while Claude runs (see Auto-handoff).
 
 Each profile has its own credentials, sessions, plugins, and settings under:
 
@@ -160,7 +172,7 @@ The handoff copies the session locally: the transcript (without thinking blocks,
 
 ### Auto-handoff
 
-The cockpit's statusline hook writes `.cockpit-quota.json` into each profile's config dir on every render, recording the last-seen 5h/7d usage percentages (it can only see this while Claude is running and calling the statusline command — it has no visibility into a running Claude process otherwise). When you exit Claude and that cache says the profile you were just in hit ≥95% on either window, the cockpit picks whichever other profile has the lowest cached usage, copies the session you were just running to it, and asks whether to resume it there immediately. A window whose reset time has passed no longer counts.
+umbr's statusline hook writes `.umbr-quota.json` into each profile's config dir on every render, recording the last-seen 5h/7d usage percentages (it can only see this while Claude is running and calling the statusline command — it has no visibility into a running Claude process otherwise). When you exit Claude and that cache says the profile you were just in hit ≥95% on either window, the main screen picks whichever other profile has the lowest cached usage, copies the session you were just running to it, and asks whether to resume it there immediately. A window whose reset time has passed no longer counts.
 
 That is how plain Claude works. In umbr's panes the cache is checked every few seconds instead: a pane whose account hits the limit is marked `limit` and announced once. `Ctrl+\` then `o` hands the focused pane's session to another account and resumes it in the same place; it works on any Claude pane, at any time. It refuses if the target account already has a copy of that session.
 
@@ -193,7 +205,7 @@ edited-file counts, and a preview of the selected one.
 - After a compaction only the later prompts are listed. The transcript editor's
   outline (`o`) has all of them.
 - It needs a Claude Code version with plugin hooks modules. Set
-  `CPIT_NO_PLUGIN=1` to start without it.
+  `UMBR_NO_PLUGIN=1` to start without it.
 
 ## Agents and the desktop app
 
@@ -219,12 +231,12 @@ umbr rules run <id>      run a rule's test
   tests left out; JavaScript is matched by text. A Go file refers to the files
   that declare the names it uses; a C or C++ file to the headers it includes;
   a Zig file to the files it imports. To group modules your way, add
-  `.cockpit/map.json`: `{"areas":[{"name":"…","paths":["src/x/","src/y.rs"]}]}`.
+  `.umbr/map.json`: `{"areas":[{"name":"…","paths":["src/x/","src/y.rs"]}]}`.
   Dragging areas in the desktop app keeps their order there too, as `"order"`.
 - **Docs.** A package diagram and each area's modules and public types, as
-  Markdown with Mermaid. Only the text between `cockpit:begin` and
-  `cockpit:end` is replaced.
-- **Rules.** `.cockpit/rules.json` holds what must hold, the code it is about
+  Markdown with Mermaid. Only the text between `umbr:begin` and
+  `umbr:end` is replaced.
+- **Rules.** `.umbr/rules.json` holds what must hold, the code it is about
   (a file, or in Rust, Python, Java, Go, C, C++ or Zig one function, type or method) and an optional test command. A
   rule is flagged when that code changes, ignoring comments and layout, here or
   in another worktree's own work. A test runs only after you approve that exact
@@ -246,7 +258,7 @@ checking --> refused : target already has it
 In the desktop app's Processes screen, states, steps and participants can be
 added, renamed, linked to code and deleted, which edits the page's Mermaid.
 Dragging a participant changes their order in the page. Dragging a state
-changes only where umbr draws it, kept in `.cockpit/layout.json`; GitHub lays
+changes only where umbr draws it, kept in `.umbr/layout.json`; GitHub lays
 diagrams out its own way.
 
 A page is a draft until a person marks it reviewed, which only the desktop
@@ -258,7 +270,7 @@ a diagram is right, and steps without a link are not watched.
 itself, in a comment GitHub does not show:
 
 ```
-<!-- cockpit:model docs/models/handoff.qnt main=locked invariant=safe -->
+<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->
 ```
 
 The Processes screen's Model tab then has **Check model**, which tries every
@@ -319,7 +331,7 @@ it asks whether to restore them; `o` on the home screen lists saved layouts
 - A pane whose folder, worktree or account is gone is skipped, with the reason.
 - Only panes are saved, not sessions opened with session wrapping turned off.
 - Following `/clear` and `/resume` uses a hook in umbr's plugin, so it is off
-  with `CPIT_NO_PLUGIN=1`.
+  with `UMBR_NO_PLUGIN=1`.
 
 ## Statusline
 
@@ -329,7 +341,7 @@ Claude Code statusline commands receive JSON on stdin. Configure the `statusLine
 {
   "statusLine": {
     "type": "command",
-    "command": "node C:/path/to/claude-multi-cockpit/src/statusline.js"
+    "command": "node C:/path/to/umbr/src/statusline.js"
   }
 }
 ```
@@ -346,12 +358,12 @@ Meter percentages are green under 50%, yellow under 80%, red above.
 
 It reads project, branch, changes, commit age, Node version, model, session timing, context, cost, quota fields, token counts, and Git diff stats when those fields are present. Unknown fields degrade to `--`; it never fails the Claude session because a status value is unavailable.
 
-Set the clock timezone with `CLAUDE_COCKPIT_TZ`, defaulting to `Asia/Bangkok`.
+Set the clock timezone with `UMBR_TZ`, defaulting to `Asia/Bangkok`.
 
-Color themes are selectable with `CLAUDE_COCKPIT_THEME`: `default`, `ocean`, `dracula`, `nord`, or `mono`.
+Color themes are selectable with `UMBR_THEME`: `default`, `ocean`, `dracula`, `nord`, or `mono`.
 
 ```powershell
-$env:CLAUDE_COCKPIT_THEME = 'dracula'
+$env:UMBR_THEME = 'dracula'
 node src/cli.js run work
 ```
 
@@ -362,20 +374,20 @@ Set it before starting Claude so the statusline process inherits the theme. Set 
 Every project you launch Claude into through `ub` (any of `run`/`login`/`ub <profile>`/picking an account from the menu) automatically gets:
 
 - a `TODO.md` and `PLAN.md` at the project root (the git top-level if it's a repo, else the directory you ran `ub` from) — created once, from an empty skeleton, and never overwritten if they already exist;
-- a `.gitignore` entry for both, added inside a `# ccpit` marker block so re-running never duplicates it. This happens whether or not the directory is a git repo. If either file was already tracked by git, cockpit prints a note to `git rm --cached` it yourself rather than doing that automatically;
-- live, two-way sync with one global master `TODO.md`/`PLAN.md` for as long as that Claude session runs: edit the project's file and it's mirrored into that project's section of the master file; edit the project's section in the master file and it flows back down. Each project gets one section in the master file, keyed by its path (`<!-- ccpit:path=... -->`) so renaming a project's directory doesn't lose the link as long as the path itself is unchanged, and two projects with the same folder name never collide.
+- a `.gitignore` entry for both, added inside a `# umbr` marker block so re-running never duplicates it. This happens whether or not the directory is a git repo. If either file was already tracked by git, umbr prints a note to `git rm --cached` it yourself rather than doing that automatically;
+- live, two-way sync with one global master `TODO.md`/`PLAN.md` for as long as that Claude session runs: edit the project's file and it's mirrored into that project's section of the master file; edit the project's section in the master file and it flows back down. Each project gets one section in the master file, keyed by its path (`<!-- umbr:path=... -->`) so renaming a project's directory doesn't lose the link as long as the path itself is unchanged, and two projects with the same folder name never collide.
 
 Conflict rule is last-write-wins: whichever side changed more recently (tracked by content hash, falling back to file mtime when neither side has prior sync history) overwrites the other. A reconciliation pass also runs once at the start and end of every session, to catch edits made while nothing was watching.
 
-Master files default to `~/.umbr/TODO.md` and `.../PLAN.md`; point them elsewhere with `CLAUDE_COCKPIT_NOTES_DIR`. Turn the whole feature off with `CLAUDE_COCKPIT_NOTES=0`.
+Master files default to `~/.umbr/TODO.md` and `.../PLAN.md`; point them elsewhere with `UMBR_NOTES_DIR`. Turn the whole feature off with `UMBR_NOTES=0`.
 
-If notes syncing ever seems to hang, set `CLAUDE_COCKPIT_NOTES_DEBUG=1` before reproducing it — every step (git calls, file ensure, reconcile, watch setup/teardown) gets a timestamped line in `~/.umbr/notes-debug.log`. The last line before it hangs is the call that never returned.
+If notes syncing ever seems to hang, set `UMBR_NOTES_DEBUG=1` before reproducing it — every step (git calls, file ensure, reconcile, watch setup/teardown) gets a timestamped line in `~/.umbr/notes-debug.log`. The last line before it hangs is the call that never returned.
 
 **View/edit from the main screen**: press `n`, pick a file, and `Enter` opens it in umbr's own small built-in text editor right there in the terminal — no notepad, no external process. Arrow keys to move, type to insert, `Backspace`/`Delete`, `Ctrl+S` to save without leaving, `Esc` to save and exit, `Ctrl+C` to bail without saving. Press `e` instead of `Enter` if you'd rather open it in `$VISUAL`/`$EDITOR` (falls back to `notepad`/`nano`). Either way, closing it triggers an immediate two-way sync before you're back at the menu. Sync from the command line without opening anything: `ub notes [dir]`.
 
 ```powershell
-$env:CLAUDE_COCKPIT_NOTES_DIR = 'C:\Users\you\notes'
-$env:CLAUDE_COCKPIT_NOTES = '0'   # disable entirely
+$env:UMBR_NOTES_DIR = 'C:\Users\you\notes'
+$env:UMBR_NOTES = '0'   # disable entirely
 ```
 
 ## Design boundaries

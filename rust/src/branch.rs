@@ -14,7 +14,9 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-const NOTE_SUFFIX: &str = ".cpit-branch.json";
+const NOTE_SUFFIX: &str = ".umbr-branch.json";
+/// What notes made before the rename end with; still read.
+const OLD_NOTE_SUFFIX: &str = ".cpit-branch.json";
 /// Records without an id that describe the session, copied up to the cut.
 const CLAUDE_SETTINGS: [&str; 5] = ["mode", "permission-mode", "session-owner", "atis-latch", "ai-title"];
 
@@ -47,7 +49,7 @@ fn name_of(file: &Path) -> String {
 /// Records that the session in `new` was branched from the one in `from`.
 pub(crate) fn link(new: &Path, from: &Path) -> std::io::Result<()> {
     let note = Note { file: name_of(new), from: name_of(from) };
-    std::fs::write(new.with_extension("cpit-branch.json"), serde_json::to_vec(&note)?)
+    std::fs::write(new.with_extension("umbr-branch.json"), serde_json::to_vec(&note)?)
 }
 
 fn id_of(agent: Agent, file: &Path) -> String {
@@ -65,7 +67,7 @@ fn family(file: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.file_name().to_string_lossy().ends_with(NOTE_SUFFIX))
+        .filter(|e| e.file_name().to_string_lossy().ends_with(NOTE_SUFFIX) || e.file_name().to_string_lossy().ends_with(OLD_NOTE_SUFFIX))
         .filter_map(|e| serde_json::from_slice(&std::fs::read(e.path()).ok()?).ok())
         .collect();
     let from: HashMap<&str, &str> = notes.iter().map(|n| (n.file.as_str(), n.from.as_str())).collect();
@@ -333,7 +335,7 @@ mod tests {
     use crate::prompttree::build_family;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("cockpit-branch-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("umbr-branch-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -450,6 +452,14 @@ mod tests {
         let (_, last) = branch_file_at(Agent::Claude, &middle, &first, "n1", Cut::After).unwrap();
         let files = family(&last);
         assert_eq!(files, [file.clone(), middle.clone(), last.clone()]);
+        // Notes made before the rename still link them.
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(stem) = name.strip_suffix(NOTE_SUFFIX) {
+                std::fs::rename(entry.path(), dir.join(format!("{stem}{OLD_NOTE_SUFFIX}"))).unwrap();
+            }
+        }
+        assert_eq!(family(&last), files);
         let named: Vec<(String, PathBuf)> = files.iter().map(|f| (id_of(Agent::Claude, f), f.clone())).collect();
         let tree = build_family(Agent::Claude, &named, "old").unwrap();
         let shape: Vec<(&str, Option<usize>)> = tree.nodes.iter().map(|n| (n.id.as_str(), n.parent)).collect();

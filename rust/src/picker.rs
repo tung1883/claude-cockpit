@@ -63,7 +63,7 @@ pub fn pick_profile(profiles: &[Profile], start: usize, has_session: bool, has_s
         let mut row2: Vec<(&str, &str)> =
             vec![("a", "add"), ("i", "import"), ("d", "delete"), ("s", "sync"), ("g", "shell"), ("p", "panels"), ("/", "sessions")];
         if in_pane {
-            // Panes are managed by the cockpit around this one.
+            // Panes are managed by the main screen around this one.
             row2.retain(|(key, _)| *key != "p");
         }
         if has_session {
@@ -167,12 +167,12 @@ pub fn pick_profile(profiles: &[Profile], start: usize, has_session: bool, has_s
     }
 }
 
-/// The settings screen: a short list of cockpit-wide toggles, drawn under
+/// The settings screen: a short list of umbr-wide toggles, drawn under
 /// the same account list as the profile picker (same selected account
 /// highlighted) so backing out returns to exactly where you left off. ↑/↓
 /// move; Enter/Space changes the highlighted row — flips a plain on/off row,
 /// or advances the Notifications row's 3-state (off/toast/terminal) by one.
-/// Left still means "back" here, same as everywhere else in the cockpit.
+/// Left still means "back" here, same as everywhere else in the main screen.
 pub fn settings_menu(profiles: &[Profile], selected_account: i64) -> std::io::Result<()> {
     use crate::settings::NotifyMode;
     const NOTIFY_ROW: usize = 2;

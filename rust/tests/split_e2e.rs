@@ -249,7 +249,7 @@ fn handing_back_a_session_that_went_on_asks_and_replaces_the_older_copy() {
     run.send(b"\r");
     run.wait_for("READY alpha resumed", 20);
     assert_eq!(ids_in(&run, "alpha", &id).last().map(String::as_str), Some("newer-1"), "alpha has what beta went on with");
-    let leftover = run.data.join("profiles").join("alpha").join("projects").join("proj").join(format!("{id}.jsonl.cpit-bak"));
+    let leftover = run.data.join("profiles").join("alpha").join("projects").join("proj").join(format!("{id}.jsonl.umbr-bak"));
     assert!(!leftover.exists(), "the old copy is not kept once the pane runs");
 }
 

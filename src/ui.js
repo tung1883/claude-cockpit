@@ -68,7 +68,7 @@ process.on('exit', resetStdin);
 function clearScreen() {
   if (enabled) process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
 }
-// Soft reset for switching between cockpit screens: home + erase below, no flash.
+// Soft reset for switching between umbr screens: home + erase below, no flash.
 function homeClear() {
   if (enabled) process.stdout.write('\x1b[H\x1b[0J');
 }
@@ -80,7 +80,7 @@ function showCursor() {
 }
 
 function banner() {
-  return `${color.orangeBold(glyph.spark)} ${color.bold('Claude Cockpit')}`;
+  return `${color.orangeBold(glyph.spark)} ${color.bold('Umbr')}`;
 }
 
 function rule(width) {
@@ -90,7 +90,7 @@ function rule(width) {
 
 // Repaint a block of lines anchored to the top of the screen: home the cursor,
 // overwrite each line, then erase anything below. No full-screen wipe, so there
-// is no flash — not between keystrokes and not between screens. Every cockpit
+// is no flash — not between keystrokes and not between screens. Every umbr
 // screen paints from row 1, so switching screens just overwrites in place.
 function makeRepainter() {
   return lines => {
