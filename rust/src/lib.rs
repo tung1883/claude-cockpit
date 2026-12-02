@@ -133,6 +133,49 @@ fn not_yet_implemented(what: &str) -> Result<()> {
     Ok(())
 }
 
+/// A session as it stands in the account it was handed to.
+pub(crate) struct Landed {
+    pub id: String,
+    pub target: std::path::PathBuf,
+    pub stripped: usize,
+    /// The copy this made, to take back if what follows fails; None when the
+    /// account's own copy was used as it is.
+    pub copied: Option<handoff::Copied>,
+}
+
+/// Copies session `id` of `from` into `to`. When `to` has it already, shows
+/// how the two compare and asks what to do. None when it was cancelled.
+pub(crate) fn copy_asking(profiles: &[profiles::Profile], mark: i64, from: &str, to: &str, id: &str) -> Result<Option<Landed>> {
+    let conflict = match handoff::compare(from, to, id)? {
+        None => handoff::Conflict::Refuse,
+        Some(existing) => {
+            let option = |label: &str, value: &str, note: &str| picker::ListOption { label: label.into(), value: value.into(), note: Some(note.into()) };
+            let mut options = vec![option("Cancel", "cancel", "leave both as they are")];
+            if existing.relation == handoff::Relation::Same {
+                options.push(option("Use the one there", "use", "no copy is needed"));
+            } else {
+                options.push(option("Copy as new", "new", "keep the one there; this goes in under a new id"));
+                let lost = match existing.relation {
+                    handoff::Relation::SourceNewer { .. } => "nothing is lost: the one there is older",
+                    _ => "what only the one there has is lost",
+                };
+                options.push(option("Replace", "replace", lost));
+            }
+            let heading = existing.describe(to);
+            match picker::choose_from_list(profiles, mark, &heading, Some("the session is already in that account"), &options, None)? {
+                picker::ListChoice::Picked(v) if v == "use" => {
+                    return Ok(Some(Landed { id: id.to_string(), target: existing.target, stripped: 0, copied: None }));
+                }
+                picker::ListChoice::Picked(v) if v == "new" => handoff::Conflict::CopyAsNew,
+                picker::ListChoice::Picked(v) if v == "replace" => handoff::Conflict::Replace,
+                _ => return Ok(None),
+            }
+        }
+    };
+    let copied = handoff::copy_session_with(from, to, id, conflict)?;
+    Ok(Some(Landed { id: copied.id.clone(), target: copied.target.clone(), stripped: copied.stripped, copied: Some(copied) }))
+}
+
 /// The shared tail of every handoff flow once a session is chosen: pick a
 /// target profile, copy the transcript, offer to resume there immediately.
 fn run_handoff(profiles: &[profiles::Profile], mark: i64, from: &str, session_id: &str) -> Result<Option<OpenRequest>> {
@@ -147,14 +190,16 @@ fn run_handoff(profiles: &[profiles::Profile], mark: i64, from: &str, session_id
     let Some(target) = pick_handoff_target(profiles, mark, from)? else { return Ok(None) };
 
     ui::home_clear();
-    match handoff::copy_session(from, &target, session_id) {
-        Ok(copied) => {
-            println!("{}", ui::color::green(&format!("Copied session {session_id} to '{target}'{}.", strip_note(copied.stripped))));
+    match copy_asking(profiles, mark, from, &target, session_id) {
+        Ok(Some(landed)) => {
+            ui::home_clear();
+            println!("{}", ui::color::green(&format!("Copied session {session_id} to '{target}'{}.", strip_note(landed.stripped))));
             let go = picker::prompt_line("Enter to resume it there now (anything else to skip): ")?;
             if matches!(go.as_deref(), Some("")) {
-                return Ok(Some(OpenRequest::resume(&target, session_id)));
+                return Ok(Some(OpenRequest::resume(&target, &landed.id)));
             }
         }
+        Ok(None) => {}
         Err(e) => {
             eprintln!("{}", ui::color::red(&format!("Error: {e}")));
             picker::prompt_line("Press Enter...")?;
@@ -660,14 +705,17 @@ fn offer_limit_handoff(profiles: &[profiles::Profile], mark: i64, name: &str) ->
         return Ok(None);
     };
     ui::home_clear();
-    match handoff::copy_session(name, &candidate, &latest.id) {
-        Ok(copied) => {
-            println!("{}", ui::color::green(&format!("Copied session {} to '{candidate}'{}.", latest.id, strip_note(copied.stripped))));
+    let mark = profiles.iter().position(|p| p.name == name).map_or(-1, |i| i as i64);
+    match copy_asking(profiles, mark, name, &candidate, &latest.id) {
+        Ok(Some(landed)) => {
+            ui::home_clear();
+            println!("{}", ui::color::green(&format!("Copied session {} to '{candidate}'{}.", latest.id, strip_note(landed.stripped))));
             let go = picker::prompt_line("Enter to resume it there now (anything else to skip): ")?;
             if matches!(go.as_deref(), Some("")) {
-                return Ok(Some(OpenRequest::resume(&candidate, &latest.id)));
+                return Ok(Some(OpenRequest::resume(&candidate, &landed.id)));
             }
         }
+        Ok(None) => {}
         Err(e) => {
             eprintln!("{}", ui::color::red(&format!("Handoff failed: {e}")));
             picker::prompt_line("Press Enter...")?;
@@ -1410,8 +1458,18 @@ pub fn run() -> Result<()> {
             let to = args.get(3).cloned().unwrap_or_default();
             profiles::get_profile(&from)?;
             profiles::get_profile(&to)?;
-            handoff::copy_session(&from, &to, &session_id).map(|copied| {
-                println!("Copied session {session_id} to '{to}'{}. Run: umbr run {to} --resume {session_id}", strip_note(copied.stripped));
+            let conflict = match args.get(4).map(String::as_str) {
+                Some("--replace") => handoff::Conflict::Replace,
+                Some("--new") => handoff::Conflict::CopyAsNew,
+                _ => handoff::Conflict::Refuse,
+            };
+            if conflict == handoff::Conflict::Refuse {
+                if let Some(existing) = handoff::compare(&from, &to, &session_id)? {
+                    anyhow::bail!("{} Add --replace to put this one in its place, or --new to copy it under a new id.", existing.describe(&to));
+                }
+            }
+            handoff::copy_session_with(&from, &to, &session_id, conflict).map(|copied| {
+                println!("Copied session {session_id} to '{to}'{}. Run: umbr run {to} --resume {}", strip_note(copied.stripped), copied.id);
             })
         }
         // The plugin's SessionStart hook (see workspace.rs).
