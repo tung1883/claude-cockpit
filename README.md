@@ -5,9 +5,9 @@ umbra, the darkest part of the moon's shadow, where a total eclipse happens; the
 logo is the eclipse's "diamond ring", the dark moon with one last bead of light.
 The sources are in `gui/src-tauri/icons/source/`.
 
-- `CLAUDE_CONFIG_DIR` account isolation from `claude-multi`;
+- `CLAUDE_CONFIG_DIR` account isolation;
 - explicit transcript handoff between profiles;
-- a compact two-line statusline inspired by Claudefy;
+- a compact two-line statusline;
 - no API proxy, telemetry, credential parsing, or dependency install.
 
 ## Install

@@ -1,7 +1,7 @@
 {
   "name": "umbr-node",
   "version": "0.1.0",
-  "description": "Isolated Claude Code profiles, transcript handoff, and a Claudefy-style status line.",
+  "description": "Isolated Claude Code profiles, transcript handoff, and a status line.",
   "type": "commonjs",
   "bin": {
     "umbr-node": "src/cli.js"
