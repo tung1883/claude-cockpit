@@ -120,7 +120,7 @@ fn is_generated(path: &str) -> bool {
 
 /// The files git knows about, plus new ones it does not ignore.
 fn listed(root: &Path) -> Result<Vec<String>> {
-    let out = crate::gitview::stdout(root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"])?;
+    let out = crate::git::stdout(root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"])?;
     let mut files: Vec<String> = out.split('\0').filter(|p| !p.is_empty()).map(str::to_string).collect();
     files.sort();
     files.dedup();
@@ -717,12 +717,11 @@ fn short_name(path: &str) -> String {
 
 /// The repository holding `dir`.
 pub fn root_of(dir: &Path) -> Result<PathBuf> {
-    crate::worktree::repo_root(dir).ok_or_else(|| anyhow!("{} is not in a git repository", dir.display()))
+    crate::git::repo_root(dir).ok_or_else(|| anyhow!("{} is not in a git repository", dir.display()))
 }
 
 /// Maps the checkout at `root`.
 pub fn scan(root: &Path) -> Result<RepoMap> {
-    crate::paths::adopt_project_dir(root);
     let files = listed(root)?;
     let crates = crates(root, &files);
     let mut skipped = Vec::new();
@@ -836,7 +835,6 @@ pub fn save_order(root: &Path, order: &[String]) -> Result<()> {
     if order.len() > 500 || order.iter().any(|a| a.is_empty() || a.len() > 200 || a.chars().any(char::is_control)) {
         return Err(anyhow!("that is not an order of areas umbr can keep"));
     }
-    crate::paths::adopt_project_dir(root);
     let dir = root.join(".umbr");
     if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
         return Err(anyhow!("{} is not a plain folder", dir.display()));
@@ -889,7 +887,7 @@ pub struct Changes {
 }
 
 pub fn changes(root: &Path) -> Result<Changes> {
-    let (base, worktrees) = crate::gitview::worktrees_and_base(root)?;
+    let (base, worktrees) = crate::git::worktrees_and_base(root)?;
     let mut checkouts = Vec::new();
     for w in worktrees {
         let dir = PathBuf::from(&w.path);
@@ -898,8 +896,8 @@ pub fn changes(root: &Path) -> Result<Changes> {
         }
         let mut files = BTreeMap::new();
         // Without a base to compare with, only uncommitted work shows.
-        let from = crate::gitview::stdout(&dir, &["merge-base", &base, "HEAD"]).map_or_else(|_| "HEAD".to_string(), |s| s.trim().to_string());
-        if let Ok(out) = crate::gitview::stdout(&dir, &["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", &from, "--"]) {
+        let from = crate::git::stdout(&dir, &["merge-base", &base, "HEAD"]).map_or_else(|_| "HEAD".to_string(), |s| s.trim().to_string());
+        if let Ok(out) = crate::git::stdout(&dir, &["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", &from, "--"]) {
             for entry in out.split('\0').filter(|e| !e.is_empty()) {
                 let mut parts = entry.splitn(3, '\t');
                 if let (Some(added), Some(removed), Some(path)) = (parts.next(), parts.next(), parts.next()) {
@@ -907,7 +905,7 @@ pub fn changes(root: &Path) -> Result<Changes> {
                 }
             }
         }
-        let new = crate::gitview::stdout(&dir, &["ls-files", "-z", "--others", "--exclude-standard"]).unwrap_or_default();
+        let new = crate::git::stdout(&dir, &["ls-files", "-z", "--others", "--exclude-standard"]).unwrap_or_default();
         for path in new.split('\0').filter(|p| !p.is_empty()).take(MAX_FILES) {
             let lines = read_source(&dir, path).map_or(0, |t| t.lines().count() as u64);
             files.insert(path.to_string(), (lines, 0));
@@ -1039,7 +1037,7 @@ pub fn excerpt(root: &Path, path: &str, item: Option<&str>) -> Result<Option<(us
 
 /// The same for a file as it was in `commit`.
 pub fn fingerprint_at(root: &Path, commit: &str, path: &str, item: Option<&str>) -> Result<Option<String>> {
-    match crate::gitview::stdout(root, &["show", "--no-textconv", &format!("{commit}:{path}")]) {
+    match crate::git::stdout(root, &["show", "--no-textconv", &format!("{commit}:{path}")]) {
         Ok(text) => fingerprint_text(path, &text.replace("\r\n", "\n"), item),
         // It was not there then.
         Err(_) => Ok(None),

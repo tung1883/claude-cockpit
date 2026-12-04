@@ -1,3 +1,6 @@
+[workspace]
+members = ["crates/umbr-repomap"]
+
 [package]
 name = "umbr"
 version = "0.1.0"
@@ -29,6 +32,7 @@ name = "fake_claude"
 path = "tests/support/fake_claude.rs"
 
 [dependencies]
+umbr-repomap = { path = "crates/umbr-repomap", version = "0.1.0" }
 crossterm = "0.28"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
@@ -44,18 +48,6 @@ wait-timeout = "0.2"
 portable-pty = "0.9"
 vt100 = "0.15"
 uuid = { version = "1", features = ["v4"] }
-# The repository map and rules read Rust with a real parser.
-syn = { version = "2", features = ["full", "visit"] }
-quote = "1"
-proc-macro2 = { version = "1", features = ["span-locations"] }
-tree-sitter = "0.27.2"
-tree-sitter-python = "0.25.0"
-tree-sitter-java = "0.23.5"
-tree-sitter-go = "0.25.0"
-tree-sitter-c = "0.24.2"
-tree-sitter-cpp = "0.23.4"
-tree-sitter-zig = "1.1.2"
-
 # vt100 0.15's Grid::visible_rows computes `rows_len - scrollback_offset`,
 # which underflows once a pane is scrolled back further than it is tall. In
 # release builds (overflow checks off) the wrapped value is harmless: the view

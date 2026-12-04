@@ -13,6 +13,7 @@
 //! code, not the code: that it holds says nothing about code it leaves out.
 //! Results stay on this computer, with a hash of the model they are about.
 
+use crate::Host;
 use crate::rules::{self, Outcome};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -86,12 +87,12 @@ pub fn refs_in(text: &str) -> (Vec<ModelRef>, Vec<String>) {
 
 // ---------------------------------------------------------------- the tool
 
-fn tool_dir() -> PathBuf {
-    rules::data_root().join("tools").join(format!("quint-{QUINT}"))
+fn tool_dir(host: &Host) -> PathBuf {
+    host.data_dir.join("tools").join(format!("quint-{QUINT}"))
 }
 
-fn cli() -> PathBuf {
-    tool_dir().join("node_modules").join("@informalsystems").join("quint").join("dist").join("src").join("cli.js")
+fn cli(host: &Host) -> PathBuf {
+    tool_dir(host).join("node_modules").join("@informalsystems").join("quint").join("dist").join("src").join("cli.js")
 }
 
 fn quiet(cmd: &mut Command) -> &mut Command {
@@ -116,17 +117,17 @@ pub struct Tools {
 }
 
 /// What checking needs, and what is there.
-pub fn tools() -> Tools {
-    Tools { node: works("node", "--version"), java: works("java", "-version"), quint: cli().is_file(), version: QUINT }
+pub fn tools(host: &Host) -> Tools {
+    Tools { node: works("node", "--version"), java: works("java", "-version"), quint: cli(host).is_file(), version: QUINT }
 }
 
 /// Installs Quint into umbr's data folder, without running its packages'
 /// install scripts.
-pub fn install(cancel: &AtomicBool) -> Result<()> {
-    if cli().is_file() {
+pub fn install(host: &Host, cancel: &AtomicBool) -> Result<()> {
+    if cli(host).is_file() {
         return Ok(());
     }
-    let dir = tool_dir();
+    let dir = tool_dir(host);
     std::fs::create_dir_all(&dir)?;
     // Its own package file, so npm does not look further up for one.
     std::fs::write(dir.join("package.json"), "{\"private\":true}\n")?;
@@ -139,8 +140,8 @@ pub fn install(cancel: &AtomicBool) -> Result<()> {
     };
     cmd.args(["install", &format!("@informalsystems/quint@{QUINT}"), "--ignore-scripts", "--no-fund", "--no-audit", "--save-exact"]);
     quiet(&mut cmd);
-    let (outcome, _, output) = rules::run_child(cmd, &dir, INSTALL_TIMEOUT, cancel, 40)?;
-    if outcome != Outcome::Passed || !cli().is_file() {
+    let (outcome, _, output) = rules::run_child(host, cmd, &dir, INSTALL_TIMEOUT, cancel, 40)?;
+    if outcome != Outcome::Passed || !cli(host).is_file() {
         bail!("Quint could not be installed:\n{output}");
     }
     Ok(())
@@ -260,9 +261,9 @@ fn read_output(output: &str, main: &str, modules: &[String]) -> (Verdict, Option
 }
 
 /// Checks `model` of the repository at `root`, and keeps what it found.
-pub fn check(root: &Path, model: &ModelRef, timeout: Duration, cancel: &AtomicBool) -> Result<Check> {
+pub fn check(host: &Host, root: &Path, model: &ModelRef, timeout: Duration, cancel: &AtomicBool) -> Result<Check> {
     let (file, text) = model_file(root, model)?;
-    if !cli().is_file() {
+    if !cli(host).is_file() {
         bail!("Quint is not installed yet");
     }
     let modules: Vec<String> = text.lines().filter_map(|l| l.trim().strip_prefix("module ")?.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().map(str::to_string)).collect();
@@ -272,9 +273,9 @@ pub fn check(root: &Path, model: &ModelRef, timeout: Duration, cancel: &AtomicBo
     let started = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let clock = std::time::Instant::now();
     let mut cmd = Command::new("node");
-    cmd.arg(cli()).args(["verify", "--backend=tlc", &format!("--main={}", model.main), &format!("--invariant={}", model.invariant)]).arg(&file);
+    cmd.arg(cli(host)).args(["verify", "--backend=tlc", &format!("--main={}", model.main), &format!("--invariant={}", model.invariant)]).arg(&file);
     quiet(&mut cmd);
-    let (outcome, _, output) = rules::run_child(cmd, &tool_dir(), timeout, cancel, OUTPUT_LINES)?;
+    let (outcome, _, output) = rules::run_child(host, cmd, &tool_dir(host), timeout, cancel, OUTPUT_LINES)?;
     let (verdict, states, trace) = match outcome {
         Outcome::Timeout => (Verdict::Timeout, None, Vec::new()),
         Outcome::Cancelled => (Verdict::Cancelled, None, Vec::new()),
@@ -283,13 +284,13 @@ pub fn check(root: &Path, model: &ModelRef, timeout: Duration, cancel: &AtomicBo
     let lines: Vec<&str> = output.lines().collect();
     let output = lines[lines.len().saturating_sub(120)..].join("\n");
     let check = Check { model: model.clone(), hash: hex(&Sha1::digest(text.as_bytes())), verdict, states, started, seconds: clock.elapsed().as_secs_f64(), trace, output };
-    save(root, &check)?;
+    save(host, root, &check)?;
     Ok(check)
 }
 
-fn save(root: &Path, check: &Check) -> Result<()> {
-    let path = rules::repo_file(root, "models")?;
-    let mut all = latest(root);
+fn save(host: &Host, root: &Path, check: &Check) -> Result<()> {
+    let path = rules::repo_file(host, root, "models")?;
+    let mut all = latest(host, root);
     all.insert(check.model.key(), check.clone());
     std::fs::create_dir_all(path.parent().ok_or_else(|| anyhow!("no folder"))?)?;
     let partial = path.with_extension(format!("{}.partial", uuid::Uuid::new_v4().simple()));
@@ -299,8 +300,8 @@ fn save(root: &Path, check: &Check) -> Result<()> {
 }
 
 /// The latest check of each model, by model.
-pub fn latest(root: &Path) -> BTreeMap<String, Check> {
-    rules::repo_file(root, "models").ok().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+pub fn latest(host: &Host, root: &Path) -> BTreeMap<String, Check> {
+    rules::repo_file(host, root, "models").ok().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
 #[derive(Serialize, Debug)]
@@ -314,8 +315,8 @@ pub struct ModelStatus {
 }
 
 /// How each of `models` stands.
-pub fn status(root: &Path, models: &[ModelRef]) -> Vec<ModelStatus> {
-    let all = latest(root);
+pub fn status(host: &Host, root: &Path, models: &[ModelRef]) -> Vec<ModelStatus> {
+    let all = latest(host, root);
     models
         .iter()
         .map(|model| {

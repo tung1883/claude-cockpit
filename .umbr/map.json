@@ -26,7 +26,7 @@
       ]
     },
     { "name": "Terminal screens", "paths": ["rust/src/lib.rs", "rust/src/main.rs", "rust/src/ui.rs", "rust/src/picker.rs", "rust/src/layout.rs"] },
-    { "name": "Understanding the code", "paths": ["rust/src/repomap.rs", "rust/src/archdocs.rs", "rust/src/rules.rs", "rust/src/visualcli.rs"] },
+    { "name": "Understanding the code", "paths": ["rust/crates/umbr-repomap/", "rust/src/repoviews.rs", "rust/src/visualcli.rs"] },
     { "name": "Git", "paths": ["rust/src/gitview.rs", "rust/src/worktree.rs"] },
     { "name": "Old JavaScript version", "paths": ["src/", "test/", "bin/", "scripts/"] },
     { "name": "Experiments", "paths": ["experiments/"] }

@@ -680,7 +680,6 @@ struct LayoutFile {
 }
 
 fn layout_path(root: &Path) -> Result<PathBuf> {
-    crate::paths::adopt_project_dir(root);
     let dir = root.join(".umbr");
     if std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
         bail!("{} is not a plain folder", dir.display());

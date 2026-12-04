@@ -18,7 +18,7 @@ struct Target {
 /// (from its shell); what umbr then starts is not part of that session, and
 /// must not get its id or the token for messaging it. Settings a person might
 /// set themselves, such as `CLAUDE_CODE_NO_FLICKER` or `NO_COLOR`, are left.
-const SESSION_MARKERS: [&str; 12] = [
+pub(crate) const SESSION_MARKERS: [&str; 12] = [
     "CLAUDECODE",
     "CLAUDE_CODE_CHILD_NOTES_DIR",
     "CLAUDE_CODE_CHILD_SESSION",

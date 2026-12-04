@@ -1,0 +1,30 @@
+[package]
+name = "umbr-repomap"
+version = "0.1.0"
+edition = "2021"
+description = "Maps a git repository: modules, types, architecture pages, process diagrams and rules linked to code"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/tung1883/umbr"
+readme = "README.md"
+keywords = ["architecture", "repository", "static-analysis", "mermaid", "tree-sitter"]
+categories = ["development-tools"]
+# the golden test and its fixture repository hold nested Cargo.toml files, which cargo leaves out
+include = ["src/**", "examples/**", "tests/hostile.rs", "README.md", "CHANGELOG.md", "LICENSE-*"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+anyhow = "1"
+regex = "1"
+sha1 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+syn = { version = "2", features = ["full", "visit"] }
+quote = "1"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+tree-sitter = "0.27.2"
+tree-sitter-python = "0.25.0"
+tree-sitter-java = "0.23.5"
+tree-sitter-go = "0.25.0"
+tree-sitter-c = "0.24.2"
+tree-sitter-cpp = "0.23.4"
+tree-sitter-zig = "1.1.2"

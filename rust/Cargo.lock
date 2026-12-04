@@ -961,6 +961,22 @@ dependencies = [
  "ctrlc",
  "dirs",
  "portable-pty",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "umbr-repomap",
+ "uuid",
+ "vt100",
+ "wait-timeout",
+ "which",
+]
+
+[[package]]
+name = "umbr-repomap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
  "proc-macro2",
  "quote",
  "regex",
@@ -976,9 +992,6 @@ dependencies = [
  "tree-sitter-python",
  "tree-sitter-zig",
  "uuid",
- "vt100",
- "wait-timeout",
- "which",
 ]
 
 [[package]]

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "totals-are-priced",
+      "text": "A cart's total goes through the price trait.",
+      "links": [
+        { "path": "core/src/cart.rs", "item": "Cart::total" },
+        { "path": "core/src/price.rs" },
+        { "path": "core/src/gone.rs" }
+      ],
+      "test": "cargo test total"
+    }
+  ]
+}

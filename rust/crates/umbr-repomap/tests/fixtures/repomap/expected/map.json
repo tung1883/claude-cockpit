@@ -1,0 +1,293 @@
+{
+  "root": "<root>",
+  "modules": [
+    {
+      "id": "app/src/main.rs",
+      "name": "main",
+      "language": "rust",
+      "lines": 6,
+      "area": "app",
+      "uses": {
+        "app/src/web.rs": 1,
+        "core/src/cart.rs": 1
+      },
+      "types": []
+    },
+    {
+      "id": "app/src/web.rs",
+      "name": "web",
+      "language": "rust",
+      "lines": 3,
+      "area": "app",
+      "uses": {
+        "core/src/cart.rs": 1
+      },
+      "types": []
+    },
+    {
+      "id": "core/src/cart.rs",
+      "name": "cart",
+      "language": "rust",
+      "lines": 29,
+      "area": "Domain",
+      "uses": {
+        "core/src/price.rs": 2
+      },
+      "types": [
+        {
+          "name": "Cart",
+          "kind": "struct",
+          "public": true,
+          "line": 5,
+          "fields": [
+            {
+              "name": "lines",
+              "ty": "BTreeMap<String, u32>",
+              "mentions": [
+                "BTreeMap",
+                "String",
+                "u32"
+              ]
+            },
+            {
+              "name": "total",
+              "ty": "Money",
+              "mentions": [
+                "Money"
+              ]
+            }
+          ],
+          "variants": [],
+          "methods": [
+            "add",
+            "total"
+          ],
+          "implements": []
+        },
+        {
+          "name": "State",
+          "kind": "enum",
+          "public": true,
+          "line": 10,
+          "fields": [
+            {
+              "name": "Paid",
+              "ty": "Money",
+              "mentions": [
+                "Money"
+              ]
+            }
+          ],
+          "variants": [
+            "Open",
+            "Paid"
+          ],
+          "methods": [],
+          "implements": []
+        }
+      ]
+    },
+    {
+      "id": "core/src/lib.rs",
+      "name": "lib",
+      "language": "rust",
+      "lines": 2,
+      "area": "Domain",
+      "uses": {},
+      "types": []
+    },
+    {
+      "id": "core/src/price.rs",
+      "name": "price",
+      "language": "rust",
+      "lines": 16,
+      "area": "Domain",
+      "uses": {
+        "core/src/cart.rs": 2
+      },
+      "types": [
+        {
+          "name": "Money",
+          "kind": "struct",
+          "public": true,
+          "line": 2,
+          "fields": [
+            {
+              "name": "0",
+              "ty": "u64",
+              "mentions": [
+                "u64"
+              ]
+            }
+          ],
+          "variants": [],
+          "methods": [],
+          "implements": [
+            "Priced"
+          ]
+        },
+        {
+          "name": "Priced",
+          "kind": "trait",
+          "public": true,
+          "line": 4,
+          "fields": [],
+          "variants": [],
+          "methods": [
+            "price"
+          ],
+          "implements": []
+        }
+      ]
+    },
+    {
+      "id": "front/format.ts",
+      "name": "format.ts",
+      "language": "typescript",
+      "lines": 1,
+      "area": "front",
+      "uses": {},
+      "types": []
+    },
+    {
+      "id": "front/view.ts",
+      "name": "view.ts",
+      "language": "typescript",
+      "lines": 2,
+      "area": "front",
+      "uses": {
+        "front/format.ts": 1
+      },
+      "types": []
+    },
+    {
+      "id": "native/ring.c",
+      "name": "ring.c",
+      "language": "c",
+      "lines": 2,
+      "area": "native",
+      "uses": {
+        "native/ring.h": 1
+      },
+      "types": []
+    },
+    {
+      "id": "native/ring.h",
+      "name": "ring.h",
+      "language": "c",
+      "lines": 3,
+      "area": "native",
+      "uses": {},
+      "types": [
+        {
+          "name": "Ring",
+          "kind": "struct",
+          "public": true,
+          "line": 2,
+          "fields": [
+            {
+              "name": "size",
+              "ty": "int",
+              "mentions": [
+                "int"
+              ]
+            }
+          ],
+          "variants": [],
+          "methods": [],
+          "implements": []
+        }
+      ]
+    },
+    {
+      "id": "service/main.go",
+      "name": "main.go",
+      "language": "go",
+      "lines": 5,
+      "area": "service",
+      "uses": {
+        "service/store/store.go": 1
+      },
+      "types": []
+    },
+    {
+      "id": "service/store/store.go",
+      "name": "store.go",
+      "language": "go",
+      "lines": 7,
+      "area": "service/store",
+      "uses": {},
+      "types": [
+        {
+          "name": "Store",
+          "kind": "struct",
+          "public": true,
+          "line": 3,
+          "fields": [
+            {
+              "name": "Name",
+              "ty": "string",
+              "mentions": [
+                "string"
+              ]
+            }
+          ],
+          "variants": [],
+          "methods": [],
+          "implements": []
+        }
+      ]
+    },
+    {
+      "id": "tools/report.py",
+      "name": "report.py",
+      "language": "python",
+      "lines": 5,
+      "area": "tools",
+      "uses": {
+        "tools/totals.py": 1
+      },
+      "types": [
+        {
+          "name": "Report",
+          "kind": "class",
+          "public": true,
+          "line": 3,
+          "fields": [],
+          "variants": [],
+          "methods": [
+            "run"
+          ],
+          "implements": []
+        }
+      ]
+    },
+    {
+      "id": "tools/totals.py",
+      "name": "totals.py",
+      "language": "python",
+      "lines": 2,
+      "area": "tools",
+      "uses": {},
+      "types": []
+    }
+  ],
+  "loops": [
+    [
+      "core/src/cart.rs",
+      "core/src/price.rs"
+    ]
+  ],
+  "areas": [
+    "Domain",
+    "app",
+    "front",
+    "native",
+    "service",
+    "service/store",
+    "tools"
+  ],
+  "areas_chosen": true,
+  "areas_ordered": true,
+  "skipped": []
+}

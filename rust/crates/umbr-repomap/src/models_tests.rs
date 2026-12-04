@@ -1,5 +1,12 @@
 use super::*;
 
+fn host() -> crate::Host {
+    // process numbers come round again, and what an earlier run approved must not count in this one
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let dir = DIR.get_or_init(|| std::env::temp_dir().join(format!("umbr-models-data-{}", uuid::Uuid::new_v4().simple())));
+    crate::Host { data_dir: dir.clone(), drop_env: vec!["UMBR_REPOMAP_DROPPED".to_string()] }
+}
+
 #[test]
 fn a_page_names_its_models_in_comments() {
     let page = "# Hand off\n\n<!-- umbr:model docs/models/handoff.qnt main=locked invariant=safe -->\n  <!--cockpit:model docs/models/handoff.qnt invariant=safe main=unlocked-->\n<!-- cockpit:model ../secret.qnt main=a invariant=b -->\n<!-- cockpit:model m.qnt main=a;rm invariant=b -->\n<!-- cockpit:model m.tla main=a invariant=b -->\n<!-- other -->\n";
@@ -46,18 +53,18 @@ fn what_tlc_printed_is_read() {
 fn a_result_is_about_the_model_as_it_was() {
     let root = crate::repomap::tests::repo("models", &[("m.qnt", "module m {\n  var x: int\n}\n")]);
     let model = ModelRef { path: "m.qnt".into(), main: "m".into(), invariant: "ok".into() };
-    assert!(status(&root, std::slice::from_ref(&model))[0].latest.is_none());
+    assert!(status(&host(), &root, std::slice::from_ref(&model))[0].latest.is_none());
     let check = Check { model: model.clone(), hash: hash_of(&root, &model).unwrap(), verdict: Verdict::Holds, states: Some(3), started: 0, seconds: 1.0, trace: Vec::new(), output: String::new() };
-    save(&root, &check).unwrap();
-    assert!(status(&root, std::slice::from_ref(&model))[0].current);
+    save(&host(), &root, &check).unwrap();
+    assert!(status(&host(), &root, std::slice::from_ref(&model))[0].current);
     // Line endings alone are not a change; anything else is.
     std::fs::write(root.join("m.qnt"), "module m {\r\n  var x: int\r\n}\r\n").unwrap();
-    assert!(status(&root, std::slice::from_ref(&model))[0].current);
+    assert!(status(&host(), &root, std::slice::from_ref(&model))[0].current);
     std::fs::write(root.join("m.qnt"), "module m {\n  var y: int\n}\n").unwrap();
-    let now = &status(&root, std::slice::from_ref(&model))[0];
+    let now = &status(&host(), &root, std::slice::from_ref(&model))[0];
     assert!(!now.current && now.latest.is_some());
     std::fs::remove_file(root.join("m.qnt")).unwrap();
-    assert!(status(&root, &[model])[0].hash.is_none());
+    assert!(status(&host(), &root, &[model])[0].hash.is_none());
     let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(rules::data_root());
+    let _ = std::fs::remove_dir_all(host().data_dir);
 }
