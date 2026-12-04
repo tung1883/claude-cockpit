@@ -6,6 +6,7 @@ npm-debug.log*
 .claude-cockpit/
 .tayson/
 .umbr/
+!rust/crates/umbr-repomap/tests/fixtures/repomap/repo/.umbr/
 .claude-multi-cockpit/
 
 # umbr

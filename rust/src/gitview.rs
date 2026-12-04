@@ -16,7 +16,9 @@ use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
+use umbr_repomap::git::{self, base_branch, branches, parse_worktrees, stdout};
+pub use umbr_repomap::git::Worktree;
 
 /// Commits drawn, newest first.
 const MAX_COMMITS: usize = 150;
@@ -24,51 +26,13 @@ const MAX_COMMITS: usize = 150;
 const MAX_HEADS: usize = 8;
 /// The most diff text one file shows.
 const MAX_DIFF_BYTES: usize = 300_000;
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
-
-fn git(dir: &Path) -> Command {
-    let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(dir);
-    cmd.args(["-c", "core.fsmonitor=false", "-c", "core.quotePath=false", "-c"]).arg(format!("core.hooksPath={NULL_DEVICE}"));
-    cmd.env("GIT_OPTIONAL_LOCKS", "0").env("GIT_TERMINAL_PROMPT", "0").env_remove("GIT_EXTERNAL_DIFF").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    cmd
-}
 
 fn run(dir: &Path, args: &[&str]) -> Result<Output> {
-    git(dir).args(args).output().map_err(|e| anyhow!("could not run git: {e}"))
-}
-
-pub(crate) fn stdout(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = run(dir, args)?;
-    if !out.status.success() {
-        bail!("git: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-fn native(path: &str) -> PathBuf {
-    Path::new(path).components().collect()
+    git::command(dir).args(args).output().map_err(|e| anyhow!("could not run git: {e}"))
 }
 
 fn is_commit_id(id: &str) -> bool {
     (4..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Worktree {
-    pub path: String,
-    /// None when detached.
-    pub branch: Option<String>,
-    pub head: String,
-    pub main: bool,
-    /// Files changed, staged or untracked.
-    pub changed: Vec<String>,
 }
 
 /// One row of the graph: a commit, or a worktree's uncommitted changes.
@@ -112,26 +76,6 @@ pub struct Overview {
     pub overlaps: Vec<Overlap>,
     /// Whether this git can try a merge without touching any checkout.
     pub can_try_merge: bool,
-}
-
-/// `git worktree list --porcelain`.
-fn parse_worktrees(text: &str) -> Vec<Worktree> {
-    let mut out = Vec::new();
-    for block in text.replace('\r', "").split("\n\n") {
-        let field = |name: &str| block.lines().find_map(|l| l.strip_prefix(name)).map(|v| v.trim().to_string());
-        let Some(path) = field("worktree ") else { continue };
-        if block.lines().any(|l| l == "bare" || l.starts_with("prunable")) {
-            continue;
-        }
-        out.push(Worktree {
-            path: native(&path).display().to_string(),
-            branch: field("branch ").map(|b| b.strip_prefix("refs/heads/").unwrap_or(&b).to_string()),
-            head: field("HEAD ").unwrap_or_default(),
-            main: out.is_empty(),
-            changed: Vec::new(),
-        });
-    }
-    out
 }
 
 /// Paths from `git status --porcelain -z`.
@@ -213,23 +157,6 @@ fn free_lane(waiting: &mut Vec<Option<String>>) -> usize {
     })
 }
 
-/// Names of the local branches, and the commit each points to.
-fn branches(repo: &Path) -> Result<Vec<(String, String)>> {
-    let text = stdout(repo, &["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)%1f%(objectname)", "refs/heads"])?;
-    Ok(text.lines().filter_map(|l| l.split_once('\x1f')).map(|(n, id)| (n.to_string(), id.trim().to_string())).collect())
-}
-
-/// The branch others are compared against: `main` or `master` when there is
-/// one, else what the main checkout is on.
-fn base_branch(local: &[(String, String)], worktrees: &[Worktree]) -> String {
-    for name in ["main", "master"] {
-        if local.iter().any(|(n, _)| n == name) {
-            return name.to_string();
-        }
-    }
-    worktrees.first().and_then(|w| w.branch.clone()).unwrap_or_else(|| "HEAD".to_string())
-}
-
 /// Files two commits would conflict in if merged; None when this git cannot
 /// try. Only committed work is merged.
 fn try_merge(repo: &Path, a: &str, b: &str) -> Option<Vec<String>> {
@@ -250,16 +177,8 @@ fn changed_since(repo: &Path, base: &str, head: &str) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
-/// The checkouts of the repository at `repo`, and the branch their work is
-/// measured from.
-pub(crate) fn worktrees_and_base(repo: &Path) -> Result<(String, Vec<Worktree>)> {
-    let worktrees = parse_worktrees(&stdout(repo, &["worktree", "list", "--porcelain"])?);
-    let local = branches(repo)?;
-    Ok((base_branch(&local, &worktrees), worktrees))
-}
-
 pub fn overview(dir: &Path) -> Result<Overview> {
-    let repo = crate::worktree::repo_root(dir).ok_or_else(|| anyhow!("{} is not in a git repository", dir.display()))?;
+    let repo = git::repo_root(dir).ok_or_else(|| anyhow!("{} is not in a git repository", dir.display()))?;
     let mut worktrees = parse_worktrees(&stdout(&repo, &["worktree", "list", "--porcelain"])?);
     for w in &mut worktrees {
         let path = PathBuf::from(&w.path);
@@ -468,6 +387,7 @@ pub fn diff(repo: &Path, id: &str, path: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
 
     fn row(id: &str, parents: &[&str]) -> Row {
         Row { id: id.into(), parents: parents.iter().map(|p| p.to_string()).collect(), short: String::new(), subject: String::new(), author: String::new(), time: 0, refs: Vec::new(), lane: 9 }

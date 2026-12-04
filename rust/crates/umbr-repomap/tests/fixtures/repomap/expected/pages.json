@@ -1,0 +1,158 @@
+[
+  {
+    "path": "docs/architecture/README.md",
+    "status": "missing",
+    "why": [
+      "index"
+    ],
+    "current": null,
+    "proposed": "# Architecture\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin index -->\n- [Packages](packages.md): the areas and how they refer to each other\n- [Domain](domain.md)\n- [app](app.md)\n- [front](front.md)\n- [native](native.md)\n- [service](service.md)\n- [service/store](service-store.md)\n- [tools](tools.md)\n\n## Processes\n\nWritten or drafted by hand; each page says whether a person has reviewed it.\n\n- [Checkout](flows/checkout.md)\n\nThe diagrams are read from the code without running it. In Rust, names brought in by `use x::*`, calls through traits or values and code made by macros are not seen. JavaScript and TypeScript are matched by text, which is rougher. In Python, a reference is an import; imports made while running, and a class's fields set outside `__init__`, are not seen. In Go, a file refers to the files that declare the names it uses, through its imports and its own package; a local that shadows a package's name is not told apart from it. In C and C++, a reference is an `#include` of a file here, whichever `#if` it is under; uses of what a header declares are not counted one by one. Their tests are left out.\n<!-- umbr:end -->\n",
+    "diagrams": []
+  },
+  {
+    "path": "docs/architecture/packages.md",
+    "status": "missing",
+    "why": [
+      "packages"
+    ],
+    "current": null,
+    "proposed": "# Packages\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin packages -->\n```mermaid\nflowchart LR\n    a0[\"Domain (3)\"]\n    a1[\"app (2)\"]\n    a2[\"front (2)\"]\n    a3[\"native (2)\"]\n    a4[\"service (1)\"]\n    a5[\"service/store (1)\"]\n    a6[\"tools (2)\"]\n    a1 -->|2| a0\n    a4 -->|1| a5\n```\n\nEach box is an area, with how many modules it has. A number counts references in the code from one area to another.\n<!-- umbr:end -->\n",
+    "diagrams": [
+      {
+        "kind": "packages",
+        "title": "Packages",
+        "types": []
+      }
+    ]
+  },
+  {
+    "path": "docs/architecture/domain.md",
+    "status": "missing",
+    "why": [
+      "modules",
+      "classes"
+    ],
+    "current": null,
+    "proposed": "# Domain\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| cart | `core/src/cart.rs` | 1 | 3 |\n| lib | `core/src/lib.rs` | 0 | 0 |\n| price | `core/src/price.rs` | 1 | 1 |\n<!-- umbr:end -->\n\n<!-- umbr:begin classes -->\n## Public types\n\n```mermaid\nclassDiagram\n    class Cart {\n        <<struct>>\n        +BTreeMap lines\n        +Money total\n        +add()\n        +total()\n    }\n    class State {\n        <<enumeration>>\n        Open\n        Paid\n    }\n    class Money {\n        <<struct>>\n        +u64\n    }\n    class Priced {\n        <<trait>>\n        +price()\n    }\n    Cart --> Money : total\n    State --> Money : Paid\n```\n<!-- umbr:end -->\n",
+    "diagrams": [
+      {
+        "kind": "classes",
+        "title": "Public types",
+        "types": [
+          [
+            "core/src/cart.rs",
+            "Cart"
+          ],
+          [
+            "core/src/cart.rs",
+            "State"
+          ],
+          [
+            "core/src/price.rs",
+            "Money"
+          ],
+          [
+            "core/src/price.rs",
+            "Priced"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "docs/architecture/app.md",
+    "status": "missing",
+    "why": [
+      "modules"
+    ],
+    "current": null,
+    "proposed": "# app\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| main | `app/src/main.rs` | 2 | 0 |\n| web | `app/src/web.rs` | 1 | 1 |\n<!-- umbr:end -->\n",
+    "diagrams": []
+  },
+  {
+    "path": "docs/architecture/front.md",
+    "status": "missing",
+    "why": [
+      "modules"
+    ],
+    "current": null,
+    "proposed": "# front\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| format.ts | `front/format.ts` | 0 | 1 |\n| view.ts | `front/view.ts` | 1 | 0 |\n<!-- umbr:end -->\n",
+    "diagrams": []
+  },
+  {
+    "path": "docs/architecture/native.md",
+    "status": "missing",
+    "why": [
+      "modules",
+      "classes"
+    ],
+    "current": null,
+    "proposed": "# native\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| ring.c | `native/ring.c` | 1 | 0 |\n| ring.h | `native/ring.h` | 0 | 1 |\n<!-- umbr:end -->\n\n<!-- umbr:begin classes -->\n## Public types\n\n```mermaid\nclassDiagram\n    class Ring {\n        <<struct>>\n        +int size\n    }\n```\n<!-- umbr:end -->\n",
+    "diagrams": [
+      {
+        "kind": "classes",
+        "title": "Public types",
+        "types": [
+          [
+            "native/ring.h",
+            "Ring"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "docs/architecture/service.md",
+    "status": "missing",
+    "why": [
+      "modules"
+    ],
+    "current": null,
+    "proposed": "# service\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| main.go | `service/main.go` | 1 | 0 |\n<!-- umbr:end -->\n",
+    "diagrams": []
+  },
+  {
+    "path": "docs/architecture/service-store.md",
+    "status": "missing",
+    "why": [
+      "modules",
+      "classes"
+    ],
+    "current": null,
+    "proposed": "# service/store\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| store.go | `service/store/store.go` | 0 | 1 |\n<!-- umbr:end -->\n\n<!-- umbr:begin classes -->\n## Public types\n\n```mermaid\nclassDiagram\n    class Store {\n        <<struct>>\n        +string Name\n    }\n```\n<!-- umbr:end -->\n",
+    "diagrams": [
+      {
+        "kind": "classes",
+        "title": "Public types",
+        "types": [
+          [
+            "service/store/store.go",
+            "Store"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "path": "docs/architecture/tools.md",
+    "status": "missing",
+    "why": [
+      "modules",
+      "classes"
+    ],
+    "current": null,
+    "proposed": "# tools\n\n_Say here what this is for and why it is built this way. This text is yours: updating the diagrams keeps it._\n\n<!-- umbr:begin modules -->\n## Modules\n\n| Module | File | Refers to | Referred to by |\n|---|---|---:|---:|\n| report.py | `tools/report.py` | 1 | 0 |\n| totals.py | `tools/totals.py` | 0 | 1 |\n<!-- umbr:end -->\n\n<!-- umbr:begin classes -->\n## Public types\n\n```mermaid\nclassDiagram\n    class Report {\n        <<class>>\n        +run()\n    }\n```\n<!-- umbr:end -->\n",
+    "diagrams": [
+      {
+        "kind": "classes",
+        "title": "Public types",
+        "types": [
+          [
+            "tools/report.py",
+            "Report"
+          ]
+        ]
+      }
+    ]
+  }
+]

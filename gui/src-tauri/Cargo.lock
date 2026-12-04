@@ -4222,20 +4222,11 @@ dependencies = [
  "ctrlc",
  "dirs 5.0.1",
  "portable-pty",
- "proc-macro2",
- "quote",
  "regex",
  "serde",
  "serde_json",
  "sha1",
- "syn 2.0.119",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-python",
- "tree-sitter-zig",
+ "umbr-repomap",
  "uuid",
  "vt100",
  "wait-timeout",
@@ -4256,6 +4247,28 @@ dependencies = [
  "umbr",
  "uuid",
  "vt100",
+]
+
+[[package]]
+name = "umbr-repomap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "syn 2.0.119",
+ "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-python",
+ "tree-sitter-zig",
+ "uuid",
 ]
 
 [[package]]

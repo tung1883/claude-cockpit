@@ -12,6 +12,7 @@
 //! computer. Approvals and results are kept in umbr's data folder, not in the
 //! repository.
 
+use crate::Host;
 use crate::repomap;
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -115,7 +116,6 @@ fn check(rule: &Rule) -> Result<()> {
 }
 
 fn rules_path(root: &Path) -> Result<PathBuf> {
-    crate::paths::adopt_project_dir(root);
     let mut at = root.to_path_buf();
     for part in RULES_FILE.split('/') {
         at.push(part);
@@ -241,7 +241,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 pub fn code_state(root: &Path) -> Result<CodeState> {
-    let git = |args: &[&str]| crate::gitview::stdout(root, args);
+    let git = |args: &[&str]| crate::git::stdout(root, args);
     // A repository without a commit has only new files.
     let commit = git(&["rev-parse", "--verify", "HEAD"]).map_or_else(|_| "none".to_string(), |s| s.trim().to_string());
     let skip = format!(":(exclude){RULES_FILE}");
@@ -310,25 +310,16 @@ struct Local {
     runs: BTreeMap<String, Vec<Evidence>>,
 }
 
-/// umbr's data folder; tests never touch the real one.
-pub(crate) fn data_root() -> PathBuf {
-    if cfg!(test) {
-        std::env::temp_dir().join(format!("umbr-rules-data-{}", std::process::id()))
-    } else {
-        crate::paths::root()
-    }
-}
-
 /// Where this computer keeps what it knows about the repository's rules. All
 /// its checkouts share the file.
-fn local_path(root: &Path) -> Result<PathBuf> {
-    repo_file(root, "rules")
+fn local_path(host: &Host, root: &Path) -> Result<PathBuf> {
+    repo_file(host, root, "rules")
 }
 
 /// This computer's file about the repository at `root`, in `folder` of
 /// umbr's data. All the repository's checkouts share it.
-pub(crate) fn repo_file(root: &Path, folder: &str) -> Result<PathBuf> {
-    let common = crate::gitview::stdout(root, &["rev-parse", "--git-common-dir"])?;
+pub(crate) fn repo_file(host: &Host, root: &Path, folder: &str) -> Result<PathBuf> {
+    let common = crate::git::stdout(root, &["rev-parse", "--git-common-dir"])?;
     let common = PathBuf::from(common.trim());
     let common = if common.is_absolute() { common } else { root.join(common) };
     let common = std::fs::canonicalize(&common).unwrap_or(common);
@@ -336,7 +327,7 @@ pub(crate) fn repo_file(root: &Path, folder: &str) -> Result<PathBuf> {
     if cfg!(windows) {
         text = text.to_lowercase();
     }
-    Ok(data_root().join(folder).join(format!("{}.json", hex(&Sha1::digest(text.as_bytes())))))
+    Ok(host.data_dir.join(folder).join(format!("{}.json", hex(&Sha1::digest(text.as_bytes())))))
 }
 
 fn local_load(path: &Path) -> Local {
@@ -361,11 +352,11 @@ fn rule_of(root: &Path, id: &str) -> Result<Rule> {
 
 /// Approves running `command` for rule `id` on this computer. It has to be the
 /// command the rule has now: what was approved is what was read.
-pub fn approve(root: &Path, id: &str, command: &str) -> Result<()> {
+pub fn approve(host: &Host, root: &Path, id: &str, command: &str) -> Result<()> {
     if rule_of(root, id)?.test.as_deref() != Some(command) {
         bail!("the rule's command changed since you read it; read it again");
     }
-    local_update(&local_path(root)?, |local| {
+    local_update(&local_path(host, root)?, |local| {
         local.approved.insert(id.to_string(), command.to_string());
     })
 }
@@ -438,14 +429,16 @@ fn tail_of(bytes: &[u8], most: usize) -> String {
     lines[lines.len().saturating_sub(most)..].join("\n")
 }
 
-fn execute(root: &Path, command: &str, timeout: Duration, cancel: &AtomicBool) -> Result<(Outcome, Option<i32>, String)> {
-    run_child(shell(command), root, timeout, cancel, OUTPUT_LINES)
+fn execute(host: &Host, root: &Path, command: &str, timeout: Duration, cancel: &AtomicBool) -> Result<(Outcome, Option<i32>, String)> {
+    run_child(host, shell(command), root, timeout, cancel, OUTPUT_LINES)
 }
 
 /// Runs `cmd` in `dir` until it ends, `timeout` passes or `cancel` is set,
 /// and returns how it ended and the last `lines` it printed.
-pub(crate) fn run_child(mut cmd: Command, dir: &Path, timeout: Duration, cancel: &AtomicBool, lines: usize) -> Result<(Outcome, Option<i32>, String)> {
-    crate::launch::without_markers(&mut cmd);
+pub(crate) fn run_child(host: &Host, mut cmd: Command, dir: &Path, timeout: Duration, cancel: &AtomicBool, lines: usize) -> Result<(Outcome, Option<i32>, String)> {
+    for name in &host.drop_env {
+        cmd.env_remove(name);
+    }
     let mut child = cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().context("could not start the command")?;
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let (done, finished) = std::sync::mpsc::channel();
@@ -484,17 +477,17 @@ pub(crate) fn run_child(mut cmd: Command, dir: &Path, timeout: Duration, cancel:
 }
 
 /// Runs rule `id`'s test in the checkout at `root` and keeps what it showed.
-pub fn run(root: &Path, id: &str, timeout: Duration, cancel: &AtomicBool) -> Result<Evidence> {
+pub fn run(host: &Host, root: &Path, id: &str, timeout: Duration, cancel: &AtomicBool) -> Result<Evidence> {
     let rule = rule_of(root, id)?;
     let command = rule.test.clone().ok_or_else(|| anyhow!("the rule `{id}` has no test"))?;
-    let local = local_path(root)?;
+    let local = local_path(host, root)?;
     if local_load(&local).approved.get(id) != Some(&command) {
         bail!("this command has not been approved on this computer");
     }
     let (code, links) = (code_state(root)?, link_prints(root, &rule));
     let started = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let clock = Instant::now();
-    let (outcome, exit, output) = execute(root, &command, timeout, cancel)?;
+    let (outcome, exit, output) = execute(host, root, &command, timeout, cancel)?;
     let seconds = clock.elapsed().as_secs_f64();
     let changed_during = code_state(root)?.tree != code.tree;
     let no_tests = outcome == Outcome::Passed && ran_no_tests(&output);
@@ -579,10 +572,10 @@ pub struct Report {
     pub rules: Vec<RuleStatus>,
 }
 
-pub fn report(root: &Path) -> Result<Report> {
+pub fn report(host: &Host, root: &Path) -> Result<Report> {
     let (file, _) = load(root)?;
     let code = code_state(root)?;
-    let local = local_load(&local_path(root)?);
+    let local = local_load(&local_path(host, root)?);
     let changes = if file.rules.is_empty() { None } else { repomap::changes(root).ok() };
     let here = std::fs::canonicalize(root).ok();
     let rules = file

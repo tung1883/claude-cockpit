@@ -1,0 +1,46 @@
+{
+  "root": "<root>",
+  "code": {
+    "commit": "76fb5c3fac066da2395bd7ceac0774cdc27891f4",
+    "dirty": false,
+    "tree": "eac1aeb733b563592a292d98cf0c3da1a7847f08"
+  },
+  "rules": [
+    {
+      "id": "totals-are-priced",
+      "text": "A cart's total goes through the price trait.",
+      "test": "cargo test total",
+      "approved": false,
+      "links": [
+        {
+          "path": "core/src/cart.rs",
+          "item": "Cart::total",
+          "name": "core/src/cart.rs#Cart::total",
+          "state": "unreviewed",
+          "why": null,
+          "now": "feff084124cd8ad8d8ca55169310a9be7c880f65"
+        },
+        {
+          "path": "core/src/price.rs",
+          "item": null,
+          "name": "core/src/price.rs",
+          "state": "unreviewed",
+          "why": null,
+          "now": "2a860cbec0dbd5625c4ccad3466f74618ccf313e"
+        },
+        {
+          "path": "core/src/gone.rs",
+          "item": null,
+          "name": "core/src/gone.rs",
+          "state": "missing",
+          "why": null,
+          "now": null
+        }
+      ],
+      "latest": null,
+      "freshness": null,
+      "touched": [],
+      "attention": true
+    }
+  ]
+}

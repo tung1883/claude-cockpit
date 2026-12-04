@@ -1,0 +1,113 @@
+[
+  {
+    "name": "checkout",
+    "path": "docs/architecture/flows/checkout.md",
+    "title": "Checkout",
+    "text": "# Checkout\n\n```mermaid\nstateDiagram-v2\n    [*] --> open\n    %% code: core/src/cart.rs#Cart::add\n    open --> open : add\n    open --> paid : pay\n    paid --> [*]\n```\n\n<!-- umbr:model model.qnt main=checkout invariant=safe -->\n",
+    "version": "02dd003a2f3381446f11ab902713c4902150d7e8",
+    "diagrams": [
+      {
+        "kind": "state",
+        "boxes": [
+          {
+            "id": "start:",
+            "label": "start:",
+            "group": null,
+            "line": null
+          },
+          {
+            "id": "open",
+            "label": "open",
+            "group": null,
+            "line": null
+          },
+          {
+            "id": "paid",
+            "label": "paid",
+            "group": null,
+            "line": null
+          },
+          {
+            "id": "end:",
+            "label": "end:",
+            "group": null,
+            "line": null
+          }
+        ],
+        "steps": [
+          {
+            "from": "start:",
+            "to": "open",
+            "text": "",
+            "dashed": false,
+            "code": [],
+            "line": 4,
+            "code_lines": [],
+            "arrow": "-->"
+          },
+          {
+            "from": "open",
+            "to": "open",
+            "text": "add",
+            "dashed": false,
+            "code": [
+              "core/src/cart.rs#Cart::add"
+            ],
+            "line": 6,
+            "code_lines": [
+              5
+            ],
+            "arrow": "-->"
+          },
+          {
+            "from": "open",
+            "to": "paid",
+            "text": "pay",
+            "dashed": false,
+            "code": [],
+            "line": 7,
+            "code_lines": [],
+            "arrow": "-->"
+          },
+          {
+            "from": "paid",
+            "to": "end:",
+            "text": "",
+            "dashed": false,
+            "code": [],
+            "line": 8,
+            "code_lines": [],
+            "arrow": "-->"
+          }
+        ],
+        "rows": [],
+        "unread": [],
+        "header": 3,
+        "close": 9
+      }
+    ],
+    "diagramHash": "03b16b5663f44c2fc96cf00d17831906bd15530d",
+    "links": [
+      {
+        "name": "core/src/cart.rs#Cart::add",
+        "path": "core/src/cart.rs",
+        "state": "new",
+        "now": "f6488c95da0cd6fa2a40f65661ca0a2ba4ee8f4c",
+        "line": 16,
+        "excerpt": "    pub fn add(&mut self, name: &str) {\n        *self.lines.entry(name.to_string()).or_default() += 1;\n    }",
+        "why": null
+      }
+    ],
+    "unlinkedSteps": 3,
+    "models": [
+      {
+        "path": "model.qnt",
+        "main": "checkout",
+        "invariant": "safe"
+      }
+    ],
+    "modelProblems": [],
+    "status": "draft",
+    "why": []
+  }
+]

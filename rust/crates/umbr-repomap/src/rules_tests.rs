@@ -1,4 +1,11 @@
 use super::*;
+
+fn host() -> crate::Host {
+    // process numbers come round again, and what an earlier run approved must not count in this one
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let dir = DIR.get_or_init(|| std::env::temp_dir().join(format!("umbr-rules-data-{}", uuid::Uuid::new_v4().simple())));
+    crate::Host { data_dir: dir.clone(), drop_env: vec!["UMBR_REPOMAP_DROPPED".to_string()] }
+}
 use crate::repomap::tests::git;
 
 fn repo(name: &str) -> PathBuf {
@@ -19,11 +26,25 @@ fn rule(id: &str, links: &[(&str, Option<&str>)], test: Option<&str>) -> Rule {
 }
 
 fn one(root: &Path) -> RuleStatus {
-    report(root).unwrap().rules.remove(0)
+    report(&host(), root).unwrap().rules.remove(0)
 }
 
 fn seen(status: &RuleStatus) -> BTreeMap<String, Option<String>> {
     status.links.iter().map(|l| (l.name.clone(), l.now.clone())).collect()
+}
+
+#[test]
+fn commands_do_not_inherit_the_variables_the_program_names() {
+    let root = repo("env");
+    let command = if cfg!(windows) { "echo [%UMBR_REPOMAP_DROPPED%] [%UMBR_REPOMAP_KEPT%]" } else { "echo [$UMBR_REPOMAP_DROPPED] [$UMBR_REPOMAP_KEPT]" };
+    std::env::set_var("UMBR_REPOMAP_DROPPED", "secret");
+    std::env::set_var("UMBR_REPOMAP_KEPT", "plain");
+    put(&root, rule("env", &[], Some(command))).unwrap();
+    assert!(run(&host(), &root, "env", Duration::from_secs(60), &AtomicBool::new(false)).is_err(), "not approved yet");
+    approve(&host(), &root, "env", command).unwrap();
+    let output = run(&host(), &root, "env", Duration::from_secs(60), &AtomicBool::new(false)).unwrap().output;
+    assert!(output.contains("plain") && !output.contains("secret"), "{output}");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -54,7 +75,7 @@ fn a_rule_is_flagged_when_its_code_changes_and_not_otherwise() {
     assert_eq!(one(&root).links[0].state, LinkState::Missing);
     assert!(mark_reviewed(&root, "keeps", &seen(&one(&root))).is_err());
     delete(&root, "keeps").unwrap();
-    assert!(report(&root).unwrap().rules.is_empty() && delete(&root, "keeps").is_err());
+    assert!(report(&host(), &root).unwrap().rules.is_empty() && delete(&root, "keeps").is_err());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -81,7 +102,7 @@ fn only_sensible_rules_are_taken_and_a_broken_file_is_not_overwritten() {
     assert!(text.contains("\"owner\": \"me\"") && text.contains("\"note\": 1"), "what else was written stays: {text}");
     for broken in ["{ nope", "{\"version\":2}", "{\"rules\":[{\"id\":\"a\",\"text\":\"t\"},{\"id\":\"a\",\"text\":\"t\"}]}", "{\"rules\":[{\"id\":\"x\",\"text\":\"t\",\"links\":[{\"path\":\"../../x\"}]}]}"] {
         std::fs::write(root.join(RULES_FILE), broken).unwrap();
-        assert!(put(&root, rule("c", &[], None)).is_err() && report(&root).is_err(), "{broken}");
+        assert!(put(&root, rule("c", &[], None)).is_err() && report(&host(), &root).is_err(), "{broken}");
         assert_eq!(std::fs::read_to_string(root.join(RULES_FILE)).unwrap(), broken);
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -94,10 +115,10 @@ fn a_test_runs_only_once_approved_and_says_which_code_it_ran_on() {
     let command = if cfg!(windows) { "findstr /b x notes.txt" } else { "grep -x x notes.txt" };
     put(&root, rule("noted", &[("src/lib.rs", Some("keep"))], Some(command))).unwrap();
     let go = AtomicBool::new(false);
-    let run_it = || run(&root, "noted", Duration::from_secs(60), &go);
+    let run_it = || run(&host(), &root, "noted", Duration::from_secs(60), &go);
     assert!(run_it().unwrap_err().to_string().contains("not been approved"));
-    assert!(approve(&root, "noted", "something else").is_err());
-    approve(&root, "noted", command).unwrap();
+    assert!(approve(&host(), &root, "noted", "something else").is_err());
+    approve(&host(), &root, "noted", command).unwrap();
     let evidence = run_it().unwrap();
     assert_eq!((evidence.outcome, evidence.changed_during, evidence.no_tests), (Outcome::Passed, false, false), "{}", evidence.output);
     let s = one(&root);
@@ -125,17 +146,17 @@ fn code_changed_by_the_test_and_long_or_cancelled_runs_are_told_apart() {
     let root = repo("long");
     let writes = "echo changed> made.txt";
     put(&root, rule("writes", &[], Some(writes))).unwrap();
-    approve(&root, "writes", writes).unwrap();
+    approve(&host(), &root, "writes", writes).unwrap();
     let go = AtomicBool::new(false);
-    assert!(run(&root, "writes", Duration::from_secs(60), &go).unwrap().changed_during);
+    assert!(run(&host(), &root, "writes", Duration::from_secs(60), &go).unwrap().changed_during);
     assert_eq!(one(&root).freshness, Some(Freshness::Unsure));
     let slow = if cfg!(windows) { "ping -n 30 127.0.0.1 >nul" } else { "sleep 30" };
     put(&root, rule("writes", &[], Some(slow))).unwrap();
-    approve(&root, "writes", slow).unwrap();
+    approve(&host(), &root, "writes", slow).unwrap();
     let started = Instant::now();
-    assert_eq!(run(&root, "writes", Duration::from_millis(600), &go).unwrap().outcome, Outcome::Timeout);
+    assert_eq!(run(&host(), &root, "writes", Duration::from_millis(600), &go).unwrap().outcome, Outcome::Timeout);
     let cancel = AtomicBool::new(true);
-    assert_eq!(run(&root, "writes", Duration::from_secs(60), &cancel).unwrap().outcome, Outcome::Cancelled);
+    assert_eq!(run(&host(), &root, "writes", Duration::from_secs(60), &cancel).unwrap().outcome, Outcome::Cancelled);
     assert!(started.elapsed() < Duration::from_secs(20), "what it started was ended too");
     let _ = std::fs::remove_dir_all(&root);
 }
