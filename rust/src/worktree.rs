@@ -195,6 +195,8 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn norm(p: &Path) -> String {
+        // a temporary folder may be given under its short name, which git writes out in full
+        let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         p.to_string_lossy().replace('\\', "/").to_lowercase()
     }
 
