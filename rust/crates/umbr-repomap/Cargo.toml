@@ -2,7 +2,7 @@
 name = "umbr-repomap"
 version = "0.1.0"
 edition = "2021"
-description = "Maps a git repository: modules, types, architecture pages, process diagrams and rules linked to code"
+description = "Makes a map of a git repository: modules, types, architecture pages, process diagrams and rules with links to the code"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/tung1883/umbr"
 readme = "README.md"

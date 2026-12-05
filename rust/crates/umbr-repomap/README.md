@@ -1,16 +1,16 @@
 # umbr-repomap
 
-Maps a git repository for people who need to see its shape. It is the library behind the Map, Docs, Rules and Processes screens of [umbr](https://github.com/tung1883/umbr).
+A library that makes a map of a git repository, for persons who must see its structure. The Map, Docs, Rules and Processes screens of [umbr](https://github.com/tung1883/umbr) use this library.
 
-| Module | What it gives |
+| Module | Function |
 |---|---|
-| `repomap` | modules, what refers to what, loops, types, what each checkout changed |
-| `archdocs` | architecture pages with Mermaid diagrams, kept up to date between markers |
-| `flows` | processes written as Mermaid state or sequence diagrams, linked to code |
-| `rules` | statements about behaviour, linked to code and optionally to a test |
-| `models` | Quint models named by a page, checked with TLC |
+| `repomap` | Finds modules, references, loops and types. Shows the changes in each checkout. |
+| `archdocs` | Writes architecture pages with Mermaid diagrams. It updates the text between the markers. |
+| `flows` | Reads processes that are Mermaid state diagrams or sequence diagrams, with links to the code. |
+| `rules` | Keeps statements about behavior. Each statement has a link to the code and, optionally, to a test. |
+| `models` | Does a check of the Quint models that a page names, with TLC. |
 
-Rust is read with `syn`. TypeScript and JavaScript are read for their imports. Python, Java, Go, C, C++ and Zig are read with tree-sitter.
+The library reads Rust with `syn`. In TypeScript and JavaScript files, it reads only the imports. It reads Python, Java, Go, C, C++ and Zig with tree-sitter.
 
 ```
 cargo run --example map -- path/to/repository
@@ -18,19 +18,21 @@ cargo run --example map -- path/to/repository
 
 ## Limits
 
-- The map is built from source text. It does not type-check or run a build.
-- At most 4000 files, each up to 1.5 MB.
-- Files are kept under `.umbr/` in the repository, and in the data folder the caller passes in.
-- It needs `git` on the `PATH`. Models need Node and Java.
+- The library makes the map from the source text. It does not do a type check or a build.
+- It reads a maximum of 4000 files. Each file can have a maximum of 1.5 MB.
+- It keeps files in `.umbr/` in the repository, and in the data folder that your program gives.
+- `git` must be on the `PATH`. The models also need Node and Java.
 
-## Running commands from a repository
+## Commands from a repository
 
-A rule can carry a test command. It comes with the repository, so treat it as untrusted: `rules::run` runs it only after `rules::approve` recorded that exact command on this computer. Show it to a person first.
+CAUTION: Do not trust a test command from a repository. The command can cause damage to your computer.
+
+A rule can have a test command, and the command comes with the repository. `rules::run` runs the command only after `rules::approve` records that exact command on this computer. Show the command to a person first.
 
 ## Stability
 
-Before 1.0 a new minor version may change the API.
+Before version 1.0, a new minor version can change the API.
 
 ## License
 
-MIT or Apache-2.0, at your choice.
+MIT or Apache-2.0. You can select the license.
